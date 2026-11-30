@@ -28,3 +28,9 @@
   modos: [single, local]
   gif: /assets/jogos/divisa.gif
   gif_fundo: "#000000"
+
+- titulo: "3D Vinyl Avatar Studio"
+  descricao: "Monte seu avatar 3D em estilo vinil: cabelo, rosto, acessórios, roupas e tênis, gire a câmera e exporte o personagem."
+  url: /escola/jogos/vinyl-avatar-studio/
+  modos: [single]
+  gif: /assets/jogos/vinyl-avatar-studio.gif
