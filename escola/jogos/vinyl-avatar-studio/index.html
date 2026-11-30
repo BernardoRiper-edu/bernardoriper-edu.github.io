@@ -1,0 +1,2695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Vinyl Avatar Customizer Studio</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      /* Warm pastel yellow (#fdeca6) to soft pink (#f7b2de) studio gradient */
+      background: linear-gradient(125deg, #fdeca6 0%, #fce1d8 48%, #f8c6e0 76%, #f7b2de 100%);
+      user-select: none;
+    }
+
+    #studio-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #webgl-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* CSS3D overlay sits seamlessly over WebGL without blocking orbit drags */
+    #css3d-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Floating Semi-Transparent Glassmorphic Name Pill Tracking Character Head */
+    #floating-name-pill {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 18;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      background: rgba(18, 20, 28, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      border-radius: 999px;
+      color: #ffffff;
+      box-shadow: 0 10px 26px rgba(15, 18, 28, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    #floating-name-pill:hover,
+    #floating-name-pill:focus-within {
+      background: rgba(18, 20, 28, 0.78);
+      border-color: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 12px 30px rgba(15, 18, 28, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .name-pill-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+      text-align: center;
+      width: 118px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+      user-select: text;
+    }
+
+    .name-pill-input::placeholder {
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    /* Dark-Slate Tablet Panel (#1c1f26) */
+    .panel-surface {
+      pointer-events: auto;
+      width: 560px;
+      height: 640px;
+      background: linear-gradient(180deg, #1c1f26 0%, #15181f 100%);
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #f8fafc;
+      box-shadow: 0 24px 60px rgba(10, 12, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    /* Docked Mode Overlay Container */
+    #docked-panel-host {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      bottom: 16px;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+
+    #docked-panel-host.active {
+      display: flex;
+    }
+
+    #docked-panel-host .panel-surface {
+      width: min(440px, calc(100vw - 32px));
+      height: 100%;
+      max-height: 680px;
+    }
+
+    /* Category Tab Strip */
+    .cat-tabs-strip {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 2px;
+      padding: 12px 10px 8px 10px;
+      background: #171a21;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .cat-tab-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 2px 10px 2px;
+      border-radius: 12px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .cat-tab-btn:hover {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .cat-tab-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .cat-tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 22%;
+      right: 22%;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #60a5fa, #c084fc);
+    }
+
+    .cat-tab-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    /* Color Swatch Sub-bar (for Hair Accent Swatches) */
+    .swatch-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .swatch-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.14);
+    }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px #3b82f6;
+    }
+
+    /* 3x3 Studio Grid Cards */
+    .prop-grid-container {
+      flex: 1;
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-content: start;
+    }
+
+    @media (max-width: 420px) {
+      .prop-grid-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .prop-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 8px 11px 8px;
+      border-radius: 16px;
+      background: #232732;
+      border: 2px solid rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .prop-card:hover {
+      background: #2a2f3d;
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .prop-card.selected {
+      background: linear-gradient(180deg, #28324a 0%, #202636 100%);
+      border-color: #60a5fa;
+      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .prop-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 126px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.08) 0%, rgba(14, 17, 24, 0.42) 100%);
+      overflow: hidden;
+    }
+
+    .prop-thumb-img {
+      width: 88%;
+      height: 88%;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.48));
+      transition: transform 0.22s ease;
+    }
+
+    .prop-card:hover .prop-thumb-img {
+      transform: scale(1.07);
+    }
+
+    .prop-card-title {
+      margin-top: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .prop-card.selected .prop-card-title {
+      color: #ffffff;
+    }
+
+    .prop-check-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #3b82f6;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Panel Footer Actions */
+    .panel-footer {
+      padding: 12px 16px 14px 16px;
+      background: #161920;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #232834;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .panel-btn:hover {
+      background: #2d3444;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .panel-btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+    }
+
+    .panel-btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.25);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+
+    .code-textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <!-- Unified 3D Studio Viewport -->
+  <div id="studio-viewport">
+    <div id="webgl-layer"></div>
+    <div id="css3d-layer"></div>
+  </div>
+
+  <!-- Floating Semi-Transparent Glassmorphic Name Pill Tracking Head in 3D Space -->
+  <div id="floating-name-pill">
+    <input
+      id="character-name-input"
+      type="text"
+      maxlength="24"
+      value="Alex"
+      placeholder="Enter name..."
+      aria-label="Character Display Name"
+      class="name-pill-input"
+    />
+    <svg class="w-3.5 h-3.5 text-white/75 shrink-0 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+    </svg>
+  </div>
+
+  <!-- Docked Mode Host Container -->
+  <div id="docked-panel-host"></div>
+
+  <!-- Top Bar: Studio Brand & 3D / Flat Panel Toggle -->
+  <div class="fixed top-4 left-4 right-4 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-900/70 backdrop-blur-md border border-white/25 text-white shadow-lg pointer-events-auto">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span class="text-xs sm:text-sm font-bold tracking-tight">3D Vinyl Avatar Studio</span>
+      <span class="hidden md:inline-block text-[11px] text-white/65 border-l border-white/20 pl-2.5">Drag to orbit · Scroll to zoom</span>
+    </div>
+
+    <!-- Panel Mode Toggle (3D Space Panel vs Flat Docked Panel) -->
+    <div class="flex items-center gap-1 p-1 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/25 shadow-lg pointer-events-auto">
+      <button id="mode-3d-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/20 text-white shadow-sm transition">
+        3D Space Panel
+      </button>
+      <button id="mode-docked-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-white/75 hover:text-white hover:bg-white/10 transition">
+        Flat Docked Panel
+      </button>
+    </div>
+  </div>
+
+  <!-- Quick Camera Angle Presets (Bottom Left) -->
+  <div id="camera-controls-bar" class="fixed bottom-4 left-4 z-30 flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/25 shadow-xl pointer-events-auto">
+    <button data-cam="full" class="cam-preset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/20 text-white shadow-sm transition">
+      Full Body
+    </button>
+    <button data-cam="face" class="cam-preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 transition">
+      Face Close-up
+    </button>
+    <button data-cam="back" class="cam-preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-white/80 hover:text-white hover:bg-white/10 transition">
+      Side / Back
+    </button>
+    <button data-cam="reset" class="cam-preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 hover:text-white hover:bg-white/10 transition border-l border-white/15 pl-3">
+      Reset
+    </button>
+  </div>
+
+  <!-- Export & Rebuild Modal -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-2xl rounded-3xl bg-[#181b23] border border-white/15 text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#13161d]">
+        <div>
+          <h2 class="text-lg font-bold text-white">Export &amp; Rebuild Character</h2>
+          <p class="text-xs text-slate-400">Export JSON Blueprint, standalone Three.js rebuildCharacter.js script, or test JSON import</p>
+        </div>
+        <button id="close-export-modal" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition" aria-label="Close Export Modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="flex flex-wrap gap-1.5 px-6 pt-4 border-b border-white/10 bg-[#161921]">
+        <button data-export-tab="json" class="export-tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold bg-[#181b23] text-blue-400 border-t border-x border-white/10">
+          1. JSON Blueprint
+        </button>
+        <button data-export-tab="code" class="export-tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white">
+          2. rebuildCharacter.js
+        </button>
+        <button data-export-tab="import" class="export-tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white">
+          3. Import JSON Blueprint
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 space-y-4">
+        <!-- Tab 1: JSON Blueprint -->
+        <div id="export-pane-json" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-slate-400">Contains character name, all 8 equipped prop IDs, colors, and head/rig geometry metadata:</span>
+            <div class="flex items-center gap-2">
+              <button id="copy-json-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-white transition">
+                Copy JSON
+              </button>
+              <button id="download-json-btn" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md transition">
+                Download .json
+              </button>
+            </div>
+          </div>
+          <textarea id="export-json-output" readonly rows="13" class="code-textarea w-full p-3.5 rounded-2xl bg-[#0f1117] border border-white/10 text-xs text-emerald-300 focus:outline-none"></textarea>
+        </div>
+
+        <!-- Tab 2: Standalone Three.js Rebuild Script -->
+        <div id="export-pane-code" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-slate-400">Self-contained <code class="text-sky-300">rebuildCharacter(THREE, blueprint)</code> helper for any external Three.js app:</span>
+            <div class="flex items-center gap-2">
+              <button id="copy-code-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-white transition">
+                Copy .js
+              </button>
+              <button id="download-code-btn" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white shadow-md transition">
+                Download rebuildCharacter.js
+              </button>
+            </div>
+          </div>
+          <textarea id="export-code-output" readonly rows="13" class="code-textarea w-full p-3.5 rounded-2xl bg-[#0f1117] border border-white/10 text-xs text-sky-300 focus:outline-none"></textarea>
+        </div>
+
+        <!-- Tab 3: Import JSON Blueprint -->
+        <div id="export-pane-import" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-white cursor-pointer transition">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span>Upload .json File</span>
+              <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+            <button id="apply-import-btn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-xs font-bold text-white shadow-md transition">
+              Rebuild Character Now
+            </button>
+          </div>
+          <textarea id="import-json-input" rows="11" placeholder="Paste exported JSON blueprint here to test rebuilding the character..." class="code-textarea w-full p-3.5 rounded-2xl bg-[#0f1117] border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Blocking Toast Notification -->
+  <div id="studio-toast" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-[8px] transition-all duration-200 px-4 py-2.5 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-2xl flex items-center gap-2">
+    <span id="studio-toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="studio-toast-text">Notification</span>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+    /**
+     * ============================================================================
+     * 1. EXACT HEAD GEOMETRY CONSTANTS & RIG CONFIGURATION
+     * ============================================================================
+     */
+    const HEAD_RADIUS = 0.42; // R = 0.42
+    const HEAD_HEIGHT = 0.72; // H = 0.72
+    const FACE_ARC_ANGLE = Math.PI * 0.54;
+
+    const RIG_CONFIG = {
+      skinTone: '#ffdbac',
+      skinRoughness: 0.36,
+      skinMetalness: 0.04,
+      head: {
+        radius: HEAD_RADIUS,
+        height: HEAD_HEIGHT,
+        faceArcAngle: FACE_ARC_ANGLE
+      },
+      characterPosition: [-1.15, 0, 0],
+      characterRotationY: 0.16,
+      sockets: {
+        head: { position: [0, 2.24, 0] },
+        torso: { position: [0, 1.06, 0] },
+        leftArm: { position: [-0.57, 1.80, 0] },
+        rightArm: { position: [0.57, 1.80, 0] },
+        leftLeg: { position: [-0.22, 1.02, 0] },
+        rightLeg: { position: [0.22, 1.02, 0] },
+        leftFoot: { position: [-0.22, 0, 0.03] },
+        rightFoot: { position: [0.22, 0, 0.03] },
+        neckAcc: { position: [0, 1.85, 0] }
+      }
+    };
+
+    const HAIR_COLOR_SWATCHES = [
+      { id: 'original', label: 'Original', primary: null, secondary: null, preview: 'conic-gradient(#693b1c 0deg 120deg, #2563eb 120deg 240deg, #f1f5f9 240deg 360deg)' },
+      { id: 'chestnut', label: 'Chestnut', primary: '#693b1c', secondary: '#4e2a12', preview: '#693b1c' },
+      { id: 'electric_blue', label: 'Electric Blue', primary: '#2563eb', secondary: '#1e40af', preview: '#2563eb' },
+      { id: 'platinum', label: 'Platinum', primary: '#f1f5f9', secondary: '#cbd5e1', preview: '#f1f5f9' },
+      { id: 'obsidian', label: 'Jet Black', primary: '#1e293b', secondary: '#0f172a', preview: '#1e293b' },
+      { id: 'rose_pink', label: 'Sakura Pink', primary: '#ec4899', secondary: '#be185d', preview: '#ec4899' },
+      { id: 'gold', label: 'Solar Gold', primary: '#f59e0b', secondary: '#b45309', preview: '#f59e0b' }
+    ];
+
+    const CATEGORY_TABS = [
+      {
+        id: 'hair',
+        label: 'Hair',
+        allowNone: true,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14c0-5 3.5-9 8-9s8 4 8 9"/><path d="M7 6l2-3 3 2 3-2 2 3"/><path d="M4 13v3a2 2 0 002 2h1"/><path d="M20 13v3a2 2 0 01-2 2h-1"/></svg>`
+      },
+      {
+        id: 'face',
+        label: 'Face',
+        allowNone: false,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.5 2.2 2 3.5 2s2.5-.5 3.5-2"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>`
+      },
+      {
+        id: 'headAcc',
+        label: 'Head',
+        allowNone: true,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="2" y="13" width="4" height="6" rx="2"/><rect x="18" y="13" width="4" height="6" rx="2"/></svg>`
+      },
+      {
+        id: 'torso',
+        label: 'Torso',
+        allowNone: false,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/></svg>`
+      },
+      {
+        id: 'legs',
+        label: 'Legs',
+        allowNone: false,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 18h-5l-2-10-2 10H5L6 3z"/></svg>`
+      },
+      {
+        id: 'faceAcc',
+        label: 'Glasses',
+        allowNone: true,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="13" r="3.5"/><circle cx="17.5" cy="13" r="3.5"/><path d="M10 13h4"/><path d="M3 13l1.5-5"/><path d="M21 13l-1.5-5"/></svg>`
+      },
+      {
+        id: 'neckAcc',
+        label: 'Neck',
+        allowNone: true,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4c0 5 2.5 9 6 9s6-4 6-9"/><rect x="9.5" y="13" width="5" height="6" rx="1"/></svg>`
+      },
+      {
+        id: 'footwear',
+        label: 'Shoes',
+        allowNone: false,
+        svg: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v2a2 2 0 002 2h14a2 2 0 002-2v-1.5a2.5 2.5 0 00-2.1-2.47L14 13l-2-5H6l-1 5-2 3z"/></svg>`
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. ALL 8 CUSTOMIZATION CATEGORIES (24 PROCEDURAL 3D PROPS)
+     *    Aligned precisely to Head Cylinder (R = 0.42, H = 0.72, centered at 0,0,0)
+     * ============================================================================
+     */
+    const PROP_CATALOG = {
+      // 1. HAIR (3 Props fitted to cylindrical head R = 0.42, H = 0.72)
+      hair: [
+        {
+          id: 'spiky_chestnut',
+          name: 'Spiky Chestnut Hair',
+          category: 'hair',
+          socket: 'head',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Crown cap hugging top of R=0.42 head (y = +0.24 to +0.39)
+            { type: 'cylinder', args: [0.435, 0.445, 0.18, 28], pos: [0, 0.30, -0.01], rot: [0.03, 0, 0], tintRole: 'primary', mat: { color: '#693b1c', roughness: 0.60 } },
+            // Back hair wrap (theta from +0.42*PI to +1.58*PI)
+            { type: 'cylinder', args: [0.442, 0.442, 0.44, 24, 1, false, Math.PI * 0.42, Math.PI * 1.16], pos: [0, 0.14, 0], rot: [0, 0, 0], tintRole: 'secondary', mat: { color: '#4e2a12', roughness: 0.64 } },
+            // Layered dynamic top spikes
+            { type: 'cone', args: [0.15, 0.38, 7], pos: [-0.05, 0.51, 0.04], rot: [-0.30, 0.2, 0.28], tintRole: 'primary', mat: { color: '#693b1c', roughness: 0.58 } },
+            { type: 'cone', args: [0.14, 0.35, 7], pos: [0.13, 0.49, 0.01], rot: [-0.26, -0.2, -0.34], tintRole: 'primary', mat: { color: '#5c3317', roughness: 0.60 } },
+            { type: 'cone', args: [0.13, 0.33, 7], pos: [-0.22, 0.45, -0.04], rot: [-0.22, 0.3, 0.50], tintRole: 'secondary', mat: { color: '#4e2a12', roughness: 0.64 } },
+            { type: 'cone', args: [0.12, 0.28, 7], pos: [0.02, 0.41, 0.29], rot: [0.58, 0.1, -0.15], tintRole: 'primary', mat: { color: '#734120', roughness: 0.56 } },
+            { type: 'cone', args: [0.11, 0.26, 7], pos: [-0.17, 0.39, 0.26], rot: [0.54, 0.25, 0.26], tintRole: 'primary', mat: { color: '#693b1c', roughness: 0.60 } },
+            { type: 'cone', args: [0.13, 0.31, 7], pos: [0.24, 0.42, -0.14], rot: [-0.45, -0.3, -0.52], tintRole: 'secondary', mat: { color: '#4a2710', roughness: 0.65 } },
+            { type: 'cone', args: [0.14, 0.34, 7], pos: [-0.02, 0.45, -0.24], rot: [-0.62, 0, 0.1], tintRole: 'primary', mat: { color: '#5c3317', roughness: 0.62 } }
+          ]
+        },
+        {
+          id: 'electric_blue_crop',
+          name: 'Electric Blue Anime Crop',
+          category: 'hair',
+          socket: 'head',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'cylinder', args: [0.44, 0.448, 0.20, 28], pos: [0, 0.30, -0.01], rot: [0.03, 0, 0], tintRole: 'primary', mat: { color: '#2563eb', roughness: 0.42 } },
+            { type: 'cylinder', args: [0.445, 0.445, 0.46, 24, 1, false, Math.PI * 0.40, Math.PI * 1.20], pos: [0, 0.13, 0], rot: [0, 0, 0], tintRole: 'secondary', mat: { color: '#1e40af', roughness: 0.46 } },
+            // Swept anime bangs clearing the eyes
+            { type: 'cone', args: [0.13, 0.32, 6], pos: [-0.19, 0.41, 0.26], rot: [0.55, 0.3, 0.45], tintRole: 'primary', mat: { color: '#2563eb', roughness: 0.42 } },
+            { type: 'cone', args: [0.14, 0.34, 6], pos: [0.05, 0.43, 0.25], rot: [0.56, -0.2, -0.38], tintRole: 'primary', mat: { color: '#3b82f6', roughness: 0.38 } },
+            { type: 'cone', args: [0.12, 0.29, 6], pos: [0.26, 0.38, 0.20], rot: [0.48, -0.3, -0.58], tintRole: 'secondary', mat: { color: '#1d4ed8', roughness: 0.44 } },
+            { type: 'cone', args: [0.15, 0.36, 6], pos: [-0.10, 0.51, -0.08], rot: [-0.35, 0.2, 0.35], tintRole: 'primary', mat: { color: '#2563eb', roughness: 0.42 } },
+            { type: 'cone', args: [0.14, 0.32, 6], pos: [0.18, 0.47, -0.12], rot: [-0.38, -0.2, -0.45], tintRole: 'secondary', mat: { color: '#1e40af', roughness: 0.46 } },
+            { type: 'cone', args: [0.11, 0.26, 6], pos: [-0.42, 0.22, 0.04], rot: [0.15, 0, 0.78], tintRole: 'primary', mat: { color: '#2563eb', roughness: 0.44 } },
+            { type: 'cone', args: [0.11, 0.26, 6], pos: [0.42, 0.22, 0.04], rot: [0.15, 0, -0.78], tintRole: 'primary', mat: { color: '#2563eb', roughness: 0.44 } }
+          ]
+        },
+        {
+          id: 'platinum_pompadour',
+          name: 'Platinum Swept Pompadour',
+          category: 'hair',
+          socket: 'head',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'cylinder', args: [0.435, 0.442, 0.18, 28], pos: [0, 0.29, -0.01], rot: [0, 0, 0], tintRole: 'secondary', mat: { color: '#cbd5e1', roughness: 0.38 } },
+            { type: 'cylinder', args: [0.44, 0.44, 0.42, 24, 1, false, Math.PI * 0.44, Math.PI * 1.12], pos: [0, 0.14, 0], rot: [0, 0, 0], tintRole: 'secondary', mat: { color: '#94a3b8', roughness: 0.42 } },
+            // Voluminous side-parted pompadour locks
+            { type: 'roundedBox', args: [0.58, 0.26, 0.74, 5, 0.11], pos: [0.03, 0.43, 0.05], rot: [0.22, -0.08, -0.08], tintRole: 'primary', mat: { color: '#f1f5f9', roughness: 0.34 } },
+            { type: 'cylinder', args: [0.16, 0.19, 0.54, 18], pos: [0.03, 0.46, 0.28], rot: [0, -0.08, Math.PI / 2 - 0.08], tintRole: 'primary', mat: { color: '#f8fafc', roughness: 0.30 } },
+            { type: 'roundedBox', args: [0.46, 0.16, 0.44, 4, 0.07], pos: [-0.04, 0.51, -0.08], rot: [-0.16, 0.06, 0.08], tintRole: 'secondary', mat: { color: '#e2e8f0', roughness: 0.36 } }
+          ]
+        }
+      ],
+
+      // 2. FACE EXPRESSIONS (3 High-DPI Curved Cylindrical Front Decals at local 0,0,0)
+      face: [
+        {
+          id: 'classic_happy',
+          name: 'Classic Happy Smile',
+          category: 'face',
+          socket: 'head',
+          expressionType: 'classic_happy',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'curvedFaceDecal', expressionType: 'classic_happy', pos: [0, 0, 0], rot: [0, 0, 0] }
+          ]
+        },
+        {
+          id: 'confident_smirk',
+          name: 'Confident Smirk & Wink',
+          category: 'face',
+          socket: 'head',
+          expressionType: 'confident_smirk',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'curvedFaceDecal', expressionType: 'confident_smirk', pos: [0, 0, 0], rot: [0, 0, 0] }
+          ]
+        },
+        {
+          id: 'star_struck_grin',
+          name: 'Star-Struck Hyped Grin',
+          category: 'face',
+          socket: 'head',
+          expressionType: 'star_struck_grin',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'curvedFaceDecal', expressionType: 'star_struck_grin', pos: [0, 0, 0], rot: [0, 0, 0] }
+          ]
+        }
+      ],
+
+      // 3. HEAD ACCESSORIES (3 Props fitted to cylindrical head R = 0.42, H = 0.72)
+      headAcc: [
+        {
+          id: 'studio_headphones',
+          name: 'Studio Over-Ear Headphones',
+          category: 'headAcc',
+          socket: 'head',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Arched headband clearing R=0.42 cylindrical head
+            { type: 'torus', args: [0.475, 0.038, 14, 36, Math.PI], pos: [0, 0.06, 0], rot: [0, 0, 0], mat: { color: '#18181b', roughness: 0.42, metalness: 0.18 } },
+            { type: 'torus', args: [0.492, 0.024, 12, 32, Math.PI * 0.65], pos: [0, 0.075, 0], rot: [0, 0, Math.PI * 0.175], mat: { color: '#27272a', roughness: 0.65 } },
+            // Left cushioned earcup at x = -(R + 0.05) = -0.47
+            { type: 'cylinder', args: [0.13, 0.13, 0.075, 24], pos: [-0.475, 0.02, 0], rot: [0, 0, Math.PI / 2], mat: { color: '#18181b', roughness: 0.35, metalness: 0.22 } },
+            { type: 'torus', args: [0.108, 0.032, 12, 24], pos: [-0.432, 0.02, 0], rot: [0, Math.PI / 2, 0], mat: { color: '#27272a', roughness: 0.75 } },
+            { type: 'torus', args: [0.098, 0.011, 10, 24], pos: [-0.512, 0.02, 0], rot: [0, Math.PI / 2, 0], mat: { color: '#cbd5e1', roughness: 0.22, metalness: 0.85 } },
+            // Right cushioned earcup at x = +(R + 0.05) = +0.47
+            { type: 'cylinder', args: [0.13, 0.13, 0.075, 24], pos: [0.475, 0.02, 0], rot: [0, 0, Math.PI / 2], mat: { color: '#18181b', roughness: 0.35, metalness: 0.22 } },
+            { type: 'torus', args: [0.108, 0.032, 12, 24], pos: [0.432, 0.02, 0], rot: [0, Math.PI / 2, 0], mat: { color: '#27272a', roughness: 0.75 } },
+            { type: 'torus', args: [0.098, 0.011, 10, 24], pos: [0.512, 0.02, 0], rot: [0, Math.PI / 2, 0], mat: { color: '#cbd5e1', roughness: 0.22, metalness: 0.85 } }
+          ]
+        },
+        {
+          id: 'royal_gold_crown',
+          name: 'Royal Gold Crown',
+          category: 'headAcc',
+          socket: 'head',
+          transform: { position: [0, 0.36, 0], rotation: [0.06, 0, -0.05], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'cylinder', args: [0.27, 0.25, 0.12, 24, 1, true], pos: [0, 0.06, 0], rot: [0, 0, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86, doubleSide: true } },
+            { type: 'torus', args: [0.255, 0.02, 12, 28], pos: [0, 0.0, 0], rot: [Math.PI / 2, 0, 0], mat: { color: '#f59e0b', roughness: 0.22, metalness: 0.88 } },
+            { type: 'sphere', args: [0.22, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.5], pos: [0, 0.02, 0], rot: [0, 0, 0], mat: { color: '#991b1b', roughness: 0.78 } },
+            // 5 Gold spires
+            { type: 'cone', args: [0.052, 0.16, 5], pos: [0, 0.18, 0.25], rot: [0.12, 0, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86 } },
+            { type: 'cone', args: [0.048, 0.15, 5], pos: [0.238, 0.175, 0.077], rot: [0.04, 0, -0.12], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86 } },
+            { type: 'cone', args: [0.048, 0.15, 5], pos: [-0.238, 0.175, 0.077], rot: [0.04, 0, 0.12], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86 } },
+            { type: 'cone', args: [0.048, 0.15, 5], pos: [0.147, 0.175, -0.202], rot: [-0.1, 0, -0.08], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86 } },
+            { type: 'cone', args: [0.048, 0.15, 5], pos: [-0.147, 0.175, -0.202], rot: [-0.1, 0, 0.08], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.86 } },
+            // Embedded Red & Blue Gems
+            { type: 'sphere', args: [0.028, 12, 12], pos: [0, 0.06, 0.265], rot: [0, 0, 0], mat: { color: '#ef4444', roughness: 0.12, metalness: 0.15, emissive: '#7f1d1d', emissiveIntensity: 0.35 } },
+            { type: 'sphere', args: [0.025, 12, 12], pos: [0.185, 0.06, 0.185], rot: [0, 0, 0], mat: { color: '#3b82f6', roughness: 0.12, metalness: 0.15, emissive: '#1e3a8a', emissiveIntensity: 0.35 } },
+            { type: 'sphere', args: [0.025, 12, 12], pos: [-0.185, 0.06, 0.185], rot: [0, 0, 0], mat: { color: '#3b82f6', roughness: 0.12, metalness: 0.15, emissive: '#1e3a8a', emissiveIntensity: 0.35 } }
+          ]
+        },
+        {
+          id: 'retro_snapback_cap',
+          name: 'Retro Two-Tone Snapback Cap',
+          category: 'headAcc',
+          socket: 'head',
+          transform: { position: [0, 0.20, 0], rotation: [-0.06, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Paneled crimson crown dome hugging R=0.42 cylinder
+            { type: 'sphere', args: [0.435, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.54], pos: [0, 0.0, 0], rot: [0, 0, 0], mat: { color: '#dc2626', roughness: 0.62 } },
+            // Charcoal two-tone headband
+            { type: 'cylinder', args: [0.436, 0.438, 0.075, 28], pos: [0, 0.03, 0], rot: [0, 0, 0], mat: { color: '#1f2937', roughness: 0.68 } },
+            // Top squatchee button
+            { type: 'sphere', args: [0.03, 12, 12], pos: [0, 0.44, 0], rot: [0, 0, 0], mat: { color: '#1f2937', roughness: 0.5 } },
+            // Curved charcoal visor brim extending forward over +Z
+            { type: 'cylinder', args: [0.34, 0.36, 0.024, 28], pos: [0, 0.015, 0.34], rot: [0.05, 0, 0], mat: { color: '#18181b', roughness: 0.52 } }
+          ]
+        }
+      ],
+
+      // 4. TORSO CLOTHES (3 Props)
+      torso: [
+        {
+          id: 'matte_black_hoodie',
+          name: 'Matte Black Pullover Hoodie',
+          category: 'torso',
+          socket: 'torso',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'roundedBox', args: [0.85, 0.81, 0.49, 5, 0.09], pos: [0, 0.405, 0], rot: [0, 0, 0], mat: { color: '#18181b', roughness: 0.74 } },
+            { type: 'roundedBox', args: [0.83, 0.09, 0.47, 4, 0.03], pos: [0, 0.045, 0], rot: [0, 0, 0], mat: { color: '#111114', roughness: 0.78 } },
+            { type: 'roundedBox', args: [0.54, 0.25, 0.06, 4, 0.03], pos: [0, 0.21, 0.245], rot: [0, 0, 0], mat: { color: '#202025', roughness: 0.72 } },
+            { type: 'torus', args: [0.23, 0.065, 14, 28], pos: [0, 0.80, 0.01], rot: [Math.PI / 2 + 0.14, 0, 0], mat: { color: '#1f1f24', roughness: 0.72 } },
+            { type: 'roundedBox', args: [0.46, 0.24, 0.22, 4, 0.08], pos: [0, 0.75, -0.22], rot: [-0.25, 0, 0], mat: { color: '#18181b', roughness: 0.74 } },
+            // Two white chest drawstrings
+            { type: 'cylinder', args: [0.013, 0.013, 0.30, 10], pos: [-0.085, 0.61, 0.265], rot: [0, 0, 0.02], mat: { color: '#f8fafc', roughness: 0.45 } },
+            { type: 'cylinder', args: [0.013, 0.013, 0.30, 10], pos: [0.085, 0.61, 0.265], rot: [0, 0, -0.02], mat: { color: '#f8fafc', roughness: 0.45 } },
+            { type: 'cylinder', args: [0.015, 0.015, 0.035, 10], pos: [-0.088, 0.455, 0.265], rot: [0, 0, 0], mat: { color: '#e2e8f0', roughness: 0.25, metalness: 0.4 } },
+            { type: 'cylinder', args: [0.015, 0.015, 0.035, 10], pos: [0.088, 0.455, 0.265], rot: [0, 0, 0], mat: { color: '#e2e8f0', roughness: 0.25, metalness: 0.4 } }
+          ],
+          leftArmParts: [
+            { type: 'roundedBox', args: [0.34, 0.56, 0.36, 4, 0.07], pos: [0, -0.28, 0], rot: [0, 0, 0], mat: { color: '#18181b', roughness: 0.74 } },
+            { type: 'roundedBox', args: [0.32, 0.07, 0.34, 3, 0.025], pos: [0, -0.55, 0], rot: [0, 0, 0], mat: { color: '#111114', roughness: 0.78 } }
+          ],
+          rightArmParts: [
+            { type: 'roundedBox', args: [0.34, 0.56, 0.36, 4, 0.07], pos: [0, -0.28, 0], rot: [0, 0, 0], mat: { color: '#18181b', roughness: 0.74 } },
+            { type: 'roundedBox', args: [0.32, 0.07, 0.34, 3, 0.025], pos: [0, -0.55, 0], rot: [0, 0, 0], mat: { color: '#111114', roughness: 0.78 } }
+          ]
+        },
+        {
+          id: 'crimson_varsity_bomber',
+          name: 'Crimson & Cream Varsity Bomber',
+          category: 'torso',
+          socket: 'torso',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Crimson wool torso
+            { type: 'roundedBox', args: [0.85, 0.80, 0.49, 5, 0.08], pos: [0, 0.40, 0], rot: [0, 0, 0], mat: { color: '#b91c1c', roughness: 0.66 } },
+            // Cream & crimson ribbed waist hem and collar
+            { type: 'roundedBox', args: [0.84, 0.08, 0.48, 3, 0.025], pos: [0, 0.04, 0], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.62 } },
+            { type: 'torus', args: [0.21, 0.045, 12, 24], pos: [0, 0.80, 0], rot: [Math.PI / 2, 0, 0], mat: { color: '#7f1d1d', roughness: 0.65 } },
+            // Center placket & snap buttons
+            { type: 'box', args: [0.06, 0.74, 0.02], pos: [0, 0.41, 0.245], rot: [0, 0, 0], mat: { color: '#7f1d1d', roughness: 0.6 } },
+            { type: 'sphere', args: [0.018, 10, 10], pos: [0, 0.66, 0.258], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.2, metalness: 0.6 } },
+            { type: 'sphere', args: [0.018, 10, 10], pos: [0, 0.50, 0.258], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.2, metalness: 0.6 } },
+            { type: 'sphere', args: [0.018, 10, 10], pos: [0, 0.34, 0.258], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.2, metalness: 0.6 } },
+            { type: 'sphere', args: [0.018, 10, 10], pos: [0, 0.18, 0.258], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.2, metalness: 0.6 } },
+            // Golden chest varsity patch
+            { type: 'roundedBox', args: [0.14, 0.15, 0.025, 3, 0.01], pos: [0.21, 0.56, 0.248], rot: [0, 0, 0], mat: { color: '#fbbf24', roughness: 0.35, metalness: 0.3 } }
+          ],
+          leftArmParts: [
+            { type: 'roundedBox', args: [0.34, 0.55, 0.36, 4, 0.07], pos: [0, -0.275, 0], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.45 } },
+            { type: 'roundedBox', args: [0.32, 0.075, 0.34, 3, 0.025], pos: [0, -0.55, 0], rot: [0, 0, 0], mat: { color: '#b91c1c', roughness: 0.65 } }
+          ],
+          rightArmParts: [
+            { type: 'roundedBox', args: [0.34, 0.55, 0.36, 4, 0.07], pos: [0, -0.275, 0], rot: [0, 0, 0], mat: { color: '#fef3c7', roughness: 0.45 } },
+            { type: 'roundedBox', args: [0.32, 0.075, 0.34, 3, 0.025], pos: [0, -0.55, 0], rot: [0, 0, 0], mat: { color: '#b91c1c', roughness: 0.65 } }
+          ]
+        },
+        {
+          id: 'cyber_techwear_vest',
+          name: 'Cyber Techwear Tactical Vest',
+          category: 'torso',
+          socket: 'torso',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'roundedBox', args: [0.83, 0.80, 0.47, 5, 0.08], pos: [0, 0.40, 0], rot: [0, 0, 0], mat: { color: '#334155', roughness: 0.55 } },
+            { type: 'roundedBox', args: [0.74, 0.52, 0.53, 4, 0.05], pos: [0, 0.47, 0.01], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.42, metalness: 0.3 } },
+            { type: 'roundedBox', args: [0.16, 0.12, 0.52, 3, 0.02], pos: [-0.26, 0.77, 0], rot: [0, 0, 0], mat: { color: '#1e293b', roughness: 0.4 } },
+            { type: 'roundedBox', args: [0.16, 0.12, 0.52, 3, 0.02], pos: [0.26, 0.77, 0], rot: [0, 0, 0], mat: { color: '#1e293b', roughness: 0.4 } },
+            { type: 'box', args: [0.10, 0.06, 0.04], pos: [-0.20, 0.58, 0.275], rot: [0, 0, 0], mat: { color: '#06b6d4', emissive: '#06b6d4', emissiveIntensity: 0.65, roughness: 0.2 } },
+            { type: 'box', args: [0.10, 0.06, 0.04], pos: [0.20, 0.58, 0.275], rot: [0, 0, 0], mat: { color: '#06b6d4', emissive: '#06b6d4', emissiveIntensity: 0.65, roughness: 0.2 } },
+            { type: 'roundedBox', args: [0.22, 0.20, 0.08, 3, 0.02], pos: [-0.18, 0.35, 0.27], rot: [0, 0, 0], mat: { color: '#1e293b', roughness: 0.5 } },
+            { type: 'roundedBox', args: [0.22, 0.20, 0.08, 3, 0.02], pos: [0.18, 0.35, 0.27], rot: [0, 0, 0], mat: { color: '#1e293b', roughness: 0.5 } }
+          ],
+          leftArmParts: [
+            { type: 'roundedBox', args: [0.33, 0.55, 0.35, 4, 0.06], pos: [0, -0.275, 0], rot: [0, 0, 0], mat: { color: '#334155', roughness: 0.55 } },
+            { type: 'roundedBox', args: [0.35, 0.10, 0.37, 3, 0.02], pos: [0, -0.24, 0], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.4 } }
+          ],
+          rightArmParts: [
+            { type: 'roundedBox', args: [0.33, 0.55, 0.35, 4, 0.06], pos: [0, -0.275, 0], rot: [0, 0, 0], mat: { color: '#334155', roughness: 0.55 } },
+            { type: 'roundedBox', args: [0.35, 0.10, 0.37, 3, 0.02], pos: [0, -0.24, 0], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.4 } }
+          ]
+        }
+      ],
+
+      // 5. LEGS CLOTHES (3 Props)
+      legs: [
+        {
+          id: 'distressed_denim_jeans',
+          name: 'Distressed Dark Denim Jeans',
+          category: 'legs',
+          socket: 'legs',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          waistParts: [
+            { type: 'roundedBox', args: [0.80, 0.17, 0.44, 4, 0.05], pos: [0, 0.0, 0], rot: [0, 0, 0], mat: { color: '#151b26', roughness: 0.78 } },
+            { type: 'box', args: [0.10, 0.08, 0.03], pos: [0, 0.02, 0.222], rot: [0, 0, 0], mat: { color: '#94a3b8', roughness: 0.25, metalness: 0.85 } }
+          ],
+          leftLegParts: [
+            { type: 'roundedBox', args: [0.38, 0.81, 0.38, 4, 0.06], pos: [0, -0.405, 0], rot: [0, 0, 0], mat: { color: '#18202c', roughness: 0.78 } },
+            { type: 'roundedBox', args: [0.22, 0.13, 0.03, 2, 0.01], pos: [0, -0.39, 0.182], rot: [0, 0, 0.04], mat: { color: '#ffdbac', roughness: 0.42 } },
+            { type: 'box', args: [0.23, 0.014, 0.036], pos: [0, -0.35, 0.184], rot: [0, 0, 0.04], mat: { color: '#cbd5e1', roughness: 0.8 } },
+            { type: 'box', args: [0.21, 0.012, 0.036], pos: [0, -0.39, 0.184], rot: [0, 0, -0.03], mat: { color: '#e2e8f0', roughness: 0.8 } },
+            { type: 'box', args: [0.23, 0.014, 0.036], pos: [0, -0.43, 0.184], rot: [0, 0, 0.02], mat: { color: '#cbd5e1', roughness: 0.8 } }
+          ],
+          rightLegParts: [
+            { type: 'roundedBox', args: [0.38, 0.81, 0.38, 4, 0.06], pos: [0, -0.405, 0], rot: [0, 0, 0], mat: { color: '#18202c', roughness: 0.78 } },
+            { type: 'roundedBox', args: [0.22, 0.13, 0.03, 2, 0.01], pos: [0, -0.41, 0.182], rot: [0, 0, -0.04], mat: { color: '#ffdbac', roughness: 0.42 } },
+            { type: 'box', args: [0.23, 0.014, 0.036], pos: [0, -0.37, 0.184], rot: [0, 0, -0.03], mat: { color: '#cbd5e1', roughness: 0.8 } },
+            { type: 'box', args: [0.21, 0.012, 0.036], pos: [0, -0.41, 0.184], rot: [0, 0, 0.03], mat: { color: '#e2e8f0', roughness: 0.8 } },
+            { type: 'box', args: [0.23, 0.014, 0.036], pos: [0, -0.45, 0.184], rot: [0, 0, -0.02], mat: { color: '#cbd5e1', roughness: 0.8 } }
+          ]
+        },
+        {
+          id: 'olive_cargo_joggers',
+          name: 'Olive Tactical Cargo Joggers',
+          category: 'legs',
+          socket: 'legs',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          waistParts: [
+            { type: 'roundedBox', args: [0.80, 0.17, 0.44, 4, 0.05], pos: [0, 0.0, 0], rot: [0, 0, 0], mat: { color: '#4d5d3b', roughness: 0.72 } }
+          ],
+          leftLegParts: [
+            { type: 'roundedBox', args: [0.38, 0.76, 0.38, 4, 0.06], pos: [0, -0.38, 0], rot: [0, 0, 0], mat: { color: '#556841', roughness: 0.72 } },
+            { type: 'roundedBox', args: [0.06, 0.22, 0.20, 3, 0.015], pos: [-0.20, -0.38, 0], rot: [0, 0, 0], mat: { color: '#455434', roughness: 0.75 } },
+            { type: 'roundedBox', args: [0.07, 0.06, 0.21, 2, 0.01], pos: [-0.205, -0.29, 0], rot: [0, 0, 0], mat: { color: '#3b482c', roughness: 0.75 } },
+            { type: 'roundedBox', args: [0.34, 0.08, 0.34, 3, 0.025], pos: [0, -0.77, 0], rot: [0, 0, 0], mat: { color: '#3b482c', roughness: 0.78 } }
+          ],
+          rightLegParts: [
+            { type: 'roundedBox', args: [0.38, 0.76, 0.38, 4, 0.06], pos: [0, -0.38, 0], rot: [0, 0, 0], mat: { color: '#556841', roughness: 0.72 } },
+            { type: 'roundedBox', args: [0.06, 0.22, 0.20, 3, 0.015], pos: [0.20, -0.38, 0], rot: [0, 0, 0], mat: { color: '#455434', roughness: 0.75 } },
+            { type: 'roundedBox', args: [0.07, 0.06, 0.21, 2, 0.01], pos: [0.205, -0.29, 0], rot: [0, 0, 0], mat: { color: '#3b482c', roughness: 0.75 } },
+            { type: 'roundedBox', args: [0.34, 0.08, 0.34, 3, 0.025], pos: [0, -0.77, 0], rot: [0, 0, 0], mat: { color: '#3b482c', roughness: 0.78 } }
+          ]
+        },
+        {
+          id: 'cobalt_shorts_leggings',
+          name: 'Cobalt Track Shorts & Leggings',
+          category: 'legs',
+          socket: 'legs',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          waistParts: [
+            { type: 'roundedBox', args: [0.80, 0.18, 0.44, 4, 0.05], pos: [0, 0.0, 0], rot: [0, 0, 0], mat: { color: '#1d4ed8', roughness: 0.55 } }
+          ],
+          leftLegParts: [
+            // Dark athletic compression leggings underneath
+            { type: 'roundedBox', args: [0.365, 0.80, 0.365, 4, 0.06], pos: [0, -0.40, 0], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.6 } },
+            // Cobalt track shorts with crisp white side stripe
+            { type: 'roundedBox', args: [0.395, 0.42, 0.395, 4, 0.06], pos: [0, -0.21, 0], rot: [0, 0, 0], mat: { color: '#2563eb', roughness: 0.52 } },
+            { type: 'box', args: [0.02, 0.38, 0.07], pos: [-0.198, -0.21, 0], rot: [0, 0, 0], mat: { color: '#ffffff', roughness: 0.42 } }
+          ],
+          rightLegParts: [
+            { type: 'roundedBox', args: [0.365, 0.80, 0.365, 4, 0.06], pos: [0, -0.40, 0], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.6 } },
+            { type: 'roundedBox', args: [0.395, 0.42, 0.395, 4, 0.06], pos: [0, -0.21, 0], rot: [0, 0, 0], mat: { color: '#2563eb', roughness: 0.52 } },
+            { type: 'box', args: [0.02, 0.38, 0.07], pos: [0.198, -0.21, 0], rot: [0, 0, 0], mat: { color: '#ffffff', roughness: 0.42 } }
+          ]
+        }
+      ],
+
+      // 6. FACE ACCESSORIES (3 Props aligned symmetrically at x=0, y=0.045, z=R+0.025 = 0.445)
+      faceAcc: [
+        {
+          id: 'purple_aviator_shades',
+          name: 'Purple-Tint Round Aviators',
+          category: 'faceAcc',
+          socket: 'head',
+          transform: { position: [0, 0.045, HEAD_RADIUS + 0.025], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Gold wire rims centered right over the eyes
+            { type: 'torus', args: [0.105, 0.01, 10, 26], pos: [-0.145, 0, 0], rot: [0, 0.14, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } },
+            { type: 'torus', args: [0.105, 0.01, 10, 26], pos: [0.145, 0, 0], rot: [0, -0.14, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } },
+            // Translucent purple-tinted lenses
+            { type: 'cylinder', args: [0.10, 0.10, 0.01, 24], pos: [-0.145, 0, 0], rot: [Math.PI / 2, 0, 0.14], mat: { color: '#7c3aed', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.78 } },
+            { type: 'cylinder', args: [0.10, 0.10, 0.01, 24], pos: [0.145, 0, 0], rot: [Math.PI / 2, 0, -0.14], mat: { color: '#7c3aed', roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.78 } },
+            // Gold double bridge
+            { type: 'box', args: [0.08, 0.011, 0.011], pos: [0, 0.025, 0.01], rot: [0, 0, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } },
+            { type: 'box', args: [0.11, 0.011, 0.011], pos: [0, 0.075, 0.01], rot: [0, 0, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } },
+            // Temple arms curving back to R=0.42 cylinder sides
+            { type: 'box', args: [0.012, 0.013, 0.36], pos: [-0.34, 0.015, -0.18], rot: [0, 0.48, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } },
+            { type: 'box', args: [0.012, 0.013, 0.36], pos: [0.34, 0.015, -0.18], rot: [0, -0.48, 0], mat: { color: '#fbbf24', roughness: 0.2, metalness: 0.9 } }
+          ]
+        },
+        {
+          id: 'neon_cyan_visor',
+          name: 'Neon Cyan Cyber Visor',
+          category: 'faceAcc',
+          socket: 'head',
+          transform: { position: [0, 0.045, HEAD_RADIUS + 0.025], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Curved wrap-around shield hugging cylindrical head
+            { type: 'cylinder', args: [0.448, 0.448, 0.16, 28, 1, true, -Math.PI * 0.32, Math.PI * 0.64], pos: [0, 0, -(HEAD_RADIUS + 0.025)], rot: [0, 0, 0], mat: { color: '#06b6d4', emissive: '#0891b2', emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.8, doubleSide: true } },
+            // Top glowing trim arc
+            { type: 'cylinder', args: [0.452, 0.452, 0.022, 28, 1, true, -Math.PI * 0.32, Math.PI * 0.64], pos: [0, 0.08, -(HEAD_RADIUS + 0.025)], rot: [0, 0, 0], mat: { color: '#ec4899', emissive: '#db2777', emissiveIntensity: 0.65, roughness: 0.2, doubleSide: true } },
+            // Side emitter pods at x = ±0.43
+            { type: 'roundedBox', args: [0.05, 0.12, 0.26, 3, 0.015], pos: [-0.43, 0, -0.34], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.35, metalness: 0.5 } },
+            { type: 'roundedBox', args: [0.05, 0.12, 0.26, 3, 0.015], pos: [0.43, 0, -0.34], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.35, metalness: 0.5 } }
+          ]
+        },
+        {
+          id: 'matte_black_wayfarers',
+          name: 'Matte Black Wayfarer Shades',
+          category: 'faceAcc',
+          socket: 'head',
+          transform: { position: [0, 0.045, HEAD_RADIUS + 0.025], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            // Left & right thick matte black frames
+            { type: 'roundedBox', args: [0.22, 0.16, 0.026, 3, 0.015], pos: [-0.145, 0, 0], rot: [0, 0.15, 0], mat: { color: '#111827', roughness: 0.42 } },
+            { type: 'roundedBox', args: [0.22, 0.16, 0.026, 3, 0.015], pos: [0.145, 0, 0], rot: [0, -0.15, 0], mat: { color: '#111827', roughness: 0.42 } },
+            // Dark tinted lenses
+            { type: 'roundedBox', args: [0.18, 0.12, 0.03, 2, 0.01], pos: [-0.145, -0.004, 0.002], rot: [0, 0.15, 0], mat: { color: '#090d16', roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.88 } },
+            { type: 'roundedBox', args: [0.18, 0.12, 0.03, 2, 0.01], pos: [0.145, -0.004, 0.002], rot: [0, -0.15, 0], mat: { color: '#090d16', roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.88 } },
+            // Center keyhole bridge & brow bar
+            { type: 'box', args: [0.10, 0.032, 0.026], pos: [0, 0.042, 0.012], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.42 } },
+            // Silver corner rivets
+            { type: 'sphere', args: [0.011, 8, 8], pos: [-0.235, 0.055, -0.005], rot: [0, 0, 0], mat: { color: '#e2e8f0', roughness: 0.2, metalness: 0.9 } },
+            { type: 'sphere', args: [0.011, 8, 8], pos: [0.235, 0.055, -0.005], rot: [0, 0, 0], mat: { color: '#e2e8f0', roughness: 0.2, metalness: 0.9 } },
+            // Side temple arms
+            { type: 'box', args: [0.016, 0.028, 0.36], pos: [-0.34, 0.025, -0.18], rot: [0, 0.46, 0], mat: { color: '#111827', roughness: 0.42 } },
+            { type: 'box', args: [0.016, 0.028, 0.36], pos: [0.34, 0.025, -0.18], rot: [0, -0.46, 0], mat: { color: '#111827', roughness: 0.42 } }
+          ]
+        }
+      ],
+
+      // 7. NECK ACCESSORIES (3 Props)
+      neckAcc: [
+        {
+          id: 'chunky_gold_chain',
+          name: 'Chunky Gold Chain & Pendant',
+          category: 'neckAcc',
+          socket: 'neckAcc',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'torus', args: [0.19, 0.02, 10, 24], pos: [0, 0.025, 0.02], rot: [Math.PI / 2 + 0.28, 0, 0], mat: { color: '#fbbf24', roughness: 0.18, metalness: 0.9 } },
+            { type: 'cylinder', args: [0.018, 0.018, 0.26, 10], pos: [-0.085, -0.11, 0.245], rot: [-0.14, 0, 0.56], mat: { color: '#fbbf24', roughness: 0.18, metalness: 0.9 } },
+            { type: 'cylinder', args: [0.018, 0.018, 0.26, 10], pos: [0.085, -0.11, 0.245], rot: [-0.14, 0, -0.56], mat: { color: '#fbbf24', roughness: 0.18, metalness: 0.9 } },
+            { type: 'roundedBox', args: [0.14, 0.15, 0.03, 3, 0.01], pos: [0, -0.27, 0.265], rot: [0, 0, 0], mat: { color: '#f59e0b', roughness: 0.18, metalness: 0.92 } },
+            { type: 'box', args: [0.065, 0.085, 0.012], pos: [0, -0.27, 0.282], rot: [0, 0, 0], mat: { color: '#fde68a', roughness: 0.15, metalness: 0.95 } }
+          ]
+        },
+        {
+          id: 'burgundy_knit_scarf',
+          name: 'Warm Burgundy Knit Scarf',
+          category: 'neckAcc',
+          socket: 'neckAcc',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'torus', args: [0.22, 0.065, 14, 28], pos: [0, 0.03, 0.01], rot: [Math.PI / 2 + 0.08, 0, 0], mat: { color: '#881337', roughness: 0.85 } },
+            { type: 'roundedBox', args: [0.13, 0.36, 0.045, 3, 0.015], pos: [0.06, -0.17, 0.255], rot: [-0.05, 0, -0.06], mat: { color: '#9f1239', roughness: 0.85 } },
+            { type: 'roundedBox', args: [0.12, 0.29, 0.04, 3, 0.015], pos: [-0.04, -0.13, 0.245], rot: [-0.04, 0, 0.08], mat: { color: '#be123c', roughness: 0.85 } },
+            // Scarf fringes
+            { type: 'box', args: [0.016, 0.05, 0.02], pos: [0.03, -0.37, 0.265], rot: [0, 0, -0.06], mat: { color: '#fecdd3', roughness: 0.8 } },
+            { type: 'box', args: [0.016, 0.05, 0.02], pos: [0.07, -0.37, 0.265], rot: [0, 0, -0.06], mat: { color: '#fecdd3', roughness: 0.8 } },
+            { type: 'box', args: [0.016, 0.05, 0.02], pos: [0.11, -0.37, 0.265], rot: [0, 0, -0.06], mat: { color: '#fecdd3', roughness: 0.8 } }
+          ]
+        },
+        {
+          id: 'studded_cyber_choker',
+          name: 'Studded Cyber Choker Collar',
+          category: 'neckAcc',
+          socket: 'neckAcc',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'cylinder', args: [0.185, 0.19, 0.065, 24], pos: [0, 0.025, 0], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.45 } },
+            // Front silver O-ring
+            { type: 'torus', args: [0.035, 0.008, 10, 20], pos: [0, 0.01, 0.205], rot: [0, 0, 0], mat: { color: '#f1f5f9', roughness: 0.15, metalness: 0.92 } },
+            // Silver studs around collar
+            { type: 'cone', args: [0.02, 0.055, 8], pos: [0.115, 0.025, 0.175], rot: [Math.PI / 2, 0, -0.58], mat: { color: '#f1f5f9', roughness: 0.15, metalness: 0.92 } },
+            { type: 'cone', args: [0.02, 0.055, 8], pos: [-0.115, 0.025, 0.175], rot: [Math.PI / 2, 0, 0.58], mat: { color: '#f1f5f9', roughness: 0.15, metalness: 0.92 } },
+            { type: 'cone', args: [0.02, 0.055, 8], pos: [0.20, 0.025, 0.05], rot: [Math.PI / 2, 0, -1.3], mat: { color: '#f1f5f9', roughness: 0.15, metalness: 0.92 } },
+            { type: 'cone', args: [0.02, 0.055, 8], pos: [-0.20, 0.025, 0.05], rot: [Math.PI / 2, 0, 1.3], mat: { color: '#f1f5f9', roughness: 0.15, metalness: 0.92 } }
+          ]
+        }
+      ],
+
+      // 8. FOOTWEAR (3 Props)
+      footwear: [
+        {
+          id: 'crisp_white_lowtops',
+          name: 'Crisp White Low-Top Sneakers',
+          category: 'footwear',
+          socket: 'footwear',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'roundedBox', args: [0.39, 0.075, 0.54, 4, 0.025], pos: [0, 0.0375, 0.04], rot: [0, 0, 0], mat: { color: '#f1f5f9', roughness: 0.55 } },
+            { type: 'roundedBox', args: [0.37, 0.16, 0.49, 4, 0.055], pos: [0, 0.14, 0.025], rot: [0, 0, 0], mat: { color: '#ffffff', roughness: 0.35 } },
+            { type: 'roundedBox', args: [0.35, 0.11, 0.22, 4, 0.045], pos: [0, 0.115, 0.19], rot: [0, 0, 0], mat: { color: '#f8fafc', roughness: 0.32 } },
+            { type: 'roundedBox', args: [0.18, 0.10, 0.05, 3, 0.02], pos: [0, 0.23, 0.06], rot: [-0.25, 0, 0], mat: { color: '#ffffff', roughness: 0.38 } },
+            { type: 'box', args: [0.16, 0.015, 0.03], pos: [0, 0.205, 0.13], rot: [0.25, 0.25, 0], mat: { color: '#cbd5e1', roughness: 0.5 } },
+            { type: 'box', args: [0.16, 0.015, 0.03], pos: [0, 0.205, 0.13], rot: [0.25, -0.25, 0], mat: { color: '#cbd5e1', roughness: 0.5 } }
+          ]
+        },
+        {
+          id: 'black_red_hightops',
+          name: 'Black & Red High-Top Skate Boots',
+          category: 'footwear',
+          socket: 'footwear',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'roundedBox', args: [0.40, 0.08, 0.55, 4, 0.025], pos: [0, 0.04, 0.04], rot: [0, 0, 0], mat: { color: '#f8fafc', roughness: 0.55 } },
+            { type: 'roundedBox', args: [0.38, 0.30, 0.46, 4, 0.05], pos: [0, 0.21, 0.01], rot: [0, 0, 0], mat: { color: '#dc2626', roughness: 0.45 } },
+            { type: 'roundedBox', args: [0.36, 0.12, 0.22, 4, 0.045], pos: [0, 0.12, 0.19], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.4 } },
+            { type: 'roundedBox', args: [0.40, 0.07, 0.44, 3, 0.025], pos: [0, 0.32, 0.0], rot: [0, 0, 0], mat: { color: '#111827', roughness: 0.45 } }
+          ]
+        },
+        {
+          id: 'neon_hover_runners',
+          name: 'Neon Hover Runner Kicks',
+          category: 'footwear',
+          socket: 'footwear',
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+          proceduralParts: [
+            { type: 'roundedBox', args: [0.40, 0.085, 0.56, 4, 0.03], pos: [0, 0.0425, 0.04], rot: [0, 0, 0], mat: { color: '#0f172a', roughness: 0.35, metalness: 0.3 } },
+            { type: 'roundedBox', args: [0.37, 0.17, 0.49, 4, 0.055], pos: [0, 0.15, 0.025], rot: [0, 0, 0], mat: { color: '#1e293b', roughness: 0.38 } },
+            { type: 'roundedBox', args: [0.35, 0.11, 0.22, 4, 0.045], pos: [0, 0.12, 0.19], rot: [0, 0, 0], mat: { color: '#334155', roughness: 0.32 } },
+            // Glowing cyan heel pods & sole strip
+            { type: 'box', args: [0.41, 0.03, 0.50], pos: [0, 0.05, 0.03], rot: [0, 0, 0], mat: { color: '#06b6d4', emissive: '#06b6d4', emissiveIntensity: 0.85, roughness: 0.15 } },
+            { type: 'cylinder', args: [0.05, 0.05, 0.415, 16], pos: [0, 0.09, -0.14], rot: [0, 0, Math.PI / 2], mat: { color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 0.9, roughness: 0.15 } }
+          ]
+        }
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * 3. HIGH-DPI 512x512 CURVED FACE EXPRESSION TEXTURES (CENTERED AT cx=256)
+     * ============================================================================
+     */
+    const faceTextureCache = new Map();
+
+    function getFaceExpressionTexture(expressionType) {
+      if (faceTextureCache.has(expressionType)) {
+        return faceTextureCache.get(expressionType);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 512);
+
+      // Symmetrically centered around cx = 256, eyes around y = 215, mouth around y = 315
+      if (expressionType === 'classic_happy') {
+        // Two crisp vertical oval eyes centered around cx = 256 (186 and 326)
+        ctx.fillStyle = '#111318';
+        ctx.beginPath();
+        ctx.ellipse(186, 215, 22, 38, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(326, 215, 22, 38, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp white highlight dots
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(179, 200, 8, 0, Math.PI * 2);
+        ctx.arc(319, 200, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Clean curved smile centered around cx = 256, y = 315
+        ctx.strokeStyle = '#111318';
+        ctx.lineWidth = 17;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(256, 282, 62, 0.17 * Math.PI, 0.83 * Math.PI);
+        ctx.stroke();
+      } else if (expressionType === 'confident_smirk') {
+        // Raised left brow + confident angled right brow
+        ctx.strokeStyle = '#111318';
+        ctx.lineWidth = 13;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(152, 160);
+        ctx.quadraticCurveTo(186, 138, 220, 158);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(294, 174);
+        ctx.lineTo(358, 160);
+        ctx.stroke();
+
+        // Left open oval eye
+        ctx.fillStyle = '#111318';
+        ctx.beginPath();
+        ctx.ellipse(186, 215, 21, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(179, 201, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Playful right wink arc
+        ctx.strokeStyle = '#111318';
+        ctx.lineWidth = 15;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(326, 222, 24, 1.15 * Math.PI, 1.85 * Math.PI);
+        ctx.stroke();
+
+        // Confident asymmetric smirk around y = 315
+        ctx.strokeStyle = '#111318';
+        ctx.lineWidth = 16;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(202, 322);
+        ctx.quadraticCurveTo(272, 346, 330, 298);
+        ctx.stroke();
+      } else if (expressionType === 'star_struck_grin') {
+        // Rosy cheek accents
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(144, 268, 28, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(368, 268, 28, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawStar = (cx, cy, spikes, outerR, innerR, color) => {
+          let rot = (Math.PI / 2) * 3;
+          const step = Math.PI / spikes;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - outerR);
+          for (let i = 0; i < spikes; i++) {
+            ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+            rot += step;
+            ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+            rot += step;
+          }
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+
+        // Sparkling wide star eyes at (186, 215) and (326, 215)
+        drawStar(186, 215, 4, 42, 16, '#111318');
+        drawStar(326, 215, 4, 42, 16, '#111318');
+        drawStar(186, 215, 4, 22, 8, '#fbbf24');
+        drawStar(326, 215, 4, 22, 8, '#fbbf24');
+
+        // Cheerful open grin centered at (256, 315)
+        ctx.fillStyle = '#111318';
+        ctx.beginPath();
+        ctx.moveTo(198, 296);
+        ctx.lineTo(314, 296);
+        ctx.arc(256, 296, 58, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tongue accent
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(256, 336, 30, Math.PI, 0);
+        ctx.fill();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      faceTextureCache.set(expressionType, texture);
+      return texture;
+    }
+
+    /**
+     * ============================================================================
+     * 4. BEVELED CYLINDER HEAD & PROCEDURAL 3D PRIMITIVE BUILDERS
+     * ============================================================================
+     */
+    function createBeveledRobloxHeadGeometry(R = HEAD_RADIUS, H = HEAD_HEIGHT) {
+      const bevel = 0.085;
+      const halfH = H / 2;
+      const innerR = R - bevel;
+      const straightHalfH = halfH - bevel;
+      const arcSteps = 8;
+      const points = [];
+
+      // Bottom center
+      points.push(new THREE.Vector2(0, -halfH));
+      // Bottom flat edge to bevel start
+      points.push(new THREE.Vector2(innerR, -halfH));
+      // Bottom rounded corner arc
+      for (let i = 1; i <= arcSteps; i++) {
+        const a = -Math.PI / 2 + (i / arcSteps) * (Math.PI / 2);
+        points.push(new THREE.Vector2(innerR + Math.cos(a) * bevel, -straightHalfH + Math.sin(a) * bevel));
+      }
+      // Straight cylindrical side wall (exact radius R = 0.42)
+      points.push(new THREE.Vector2(R, straightHalfH));
+      // Top rounded corner arc
+      for (let i = 1; i <= arcSteps; i++) {
+        const a = (i / arcSteps) * (Math.PI / 2);
+        points.push(new THREE.Vector2(innerR + Math.cos(a) * bevel, straightHalfH + Math.sin(a) * bevel));
+      }
+      // Top center
+      points.push(new THREE.Vector2(0, halfH));
+
+      const geo = new THREE.LatheGeometry(points, 40);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createMaterialFromDescriptor(matDesc = {}, hairSwatch = null, tintRole = null) {
+      let resolvedColor = matDesc.color || '#ffffff';
+      if (hairSwatch && hairSwatch.id !== 'original' && tintRole) {
+        if (tintRole === 'primary' && hairSwatch.primary) resolvedColor = hairSwatch.primary;
+        if (tintRole === 'secondary' && hairSwatch.secondary) resolvedColor = hairSwatch.secondary;
+      }
+
+      const params = {
+        color: resolvedColor,
+        roughness: matDesc.roughness !== undefined ? matDesc.roughness : 0.45,
+        metalness: matDesc.metalness !== undefined ? matDesc.metalness : 0.05
+      };
+      if (matDesc.transparent) {
+        params.transparent = true;
+        params.opacity = matDesc.opacity !== undefined ? matDesc.opacity : 0.8;
+      }
+      if (matDesc.emissive) {
+        params.emissive = matDesc.emissive;
+        params.emissiveIntensity = matDesc.emissiveIntensity !== undefined ? matDesc.emissiveIntensity : 0.5;
+      }
+      if (matDesc.doubleSide) {
+        params.side = THREE.DoubleSide;
+      }
+      return new THREE.MeshStandardMaterial(params);
+    }
+
+    function buildMeshFromPartDescriptor(part, hairSwatch = null) {
+      // Dedicated Curved Front Decal Mesh centered dead-on +Z (theta = 0, u = 0.5)
+      if (part.type === 'curvedFaceDecal') {
+        const geo = new THREE.CylinderGeometry(
+          HEAD_RADIUS + 0.004,
+          HEAD_RADIUS + 0.004,
+          HEAD_HEIGHT * 0.68,
+          32,
+          1,
+          true,
+          -FACE_ARC_ANGLE / 2,
+          FACE_ARC_ANGLE
+        );
+        const tex = getFaceExpressionTexture(part.expressionType || 'classic_happy');
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(0, 0, 0);
+        return mesh;
+      }
+
+      let geometry;
+      const args = part.args || [];
+      switch (part.type) {
+        case 'roundedBox':
+          geometry = new RoundedBoxGeometry(
+            args[0] ?? 0.2,
+            args[1] ?? 0.2,
+            args[2] ?? 0.2,
+            args[3] ?? 4,
+            args[4] ?? 0.03
+          );
+          break;
+        case 'box':
+          geometry = new THREE.BoxGeometry(args[0] ?? 0.2, args[1] ?? 0.2, args[2] ?? 0.2);
+          break;
+        case 'sphere':
+          geometry = new THREE.SphereGeometry(
+            args[0] ?? 0.1,
+            args[1] ?? 16,
+            args[2] ?? 12,
+            args[3] ?? 0,
+            args[4] ?? Math.PI * 2,
+            args[5] ?? 0,
+            args[6] ?? Math.PI
+          );
+          break;
+        case 'cylinder':
+          geometry = new THREE.CylinderGeometry(
+            args[0] ?? 0.1,
+            args[1] ?? 0.1,
+            args[2] ?? 0.2,
+            args[3] ?? 16,
+            args[4] ?? 1,
+            args[5] ?? false,
+            args[6] ?? 0,
+            args[7] ?? Math.PI * 2
+          );
+          break;
+        case 'cone':
+          geometry = new THREE.ConeGeometry(args[0] ?? 0.1, args[1] ?? 0.2, args[2] ?? 8);
+          break;
+        case 'torus':
+          geometry = new THREE.TorusGeometry(
+            args[0] ?? 0.15,
+            args[1] ?? 0.02,
+            args[2] ?? 12,
+            args[3] ?? 24,
+            args[4] ?? Math.PI * 2
+          );
+          break;
+        default:
+          geometry = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+      }
+
+      const material = createMaterialFromDescriptor(part.mat, hairSwatch, part.tintRole);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      if (part.pos) mesh.position.set(...part.pos);
+      if (part.rot) mesh.rotation.set(...part.rot);
+      if (part.scale) mesh.scale.set(...part.scale);
+      return mesh;
+    }
+
+    function buildPartsGroup(partsList = [], transform = null, hairSwatch = null) {
+      const group = new THREE.Group();
+      for (const part of partsList) {
+        group.add(buildMeshFromPartDescriptor(part, hairSwatch));
+      }
+      if (transform) {
+        if (transform.position) group.position.set(...transform.position);
+        if (transform.rotation) group.rotation.set(...transform.rotation);
+        if (transform.scale) group.scale.set(...transform.scale);
+      }
+      return group;
+    }
+
+    /**
+     * ============================================================================
+     * 5. OFFSCREEN MINI THREE.JS THUMBNAIL STUDIO RENDERER
+     * ============================================================================
+     */
+    const thumbnailDataUrls = new Map();
+
+    function generateAllPropThumbnails() {
+      const size = 180;
+      const offscreenRenderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true
+      });
+      offscreenRenderer.setSize(size, size);
+      offscreenRenderer.setPixelRatio(2);
+      offscreenRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      offscreenRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      offscreenRenderer.toneMappingExposure = 1.15;
+
+      const thumbScene = new THREE.Scene();
+      const thumbCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+
+      thumbScene.add(new THREE.HemisphereLight('#ffffff', '#334155', 1.15));
+      const keyLight = new THREE.DirectionalLight('#fffbeb', 1.7);
+      keyLight.position.set(2.5, 4.0, 3.5);
+      thumbScene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight('#93c5fd', 0.85);
+      rimLight.position.set(-2.5, 2.0, -2.5);
+      thumbScene.add(rimLight);
+
+      // Neutral vinyl cylindrical head bust for Face Expression thumbnails
+      const createMiniCylinderHead = () => {
+        const geo = createBeveledRobloxHeadGeometry(HEAD_RADIUS, HEAD_HEIGHT);
+        const mat = new THREE.MeshStandardMaterial({
+          color: '#e5e7eb',
+          roughness: 0.35,
+          metalness: 0.05
+        });
+        return new THREE.Mesh(geo, mat);
+      };
+
+      for (const [catId, items] of Object.entries(PROP_CATALOG)) {
+        for (const prop of items) {
+          const previewGroup = new THREE.Group();
+
+          if (catId === 'face') {
+            previewGroup.add(createMiniCylinderHead());
+            previewGroup.add(buildPartsGroup(prop.proceduralParts, prop.transform));
+          } else if (catId === 'faceAcc') {
+            // Center face accessories around origin for clean thumbnail framing
+            const centeredGroup = buildPartsGroup(prop.proceduralParts, { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
+            previewGroup.add(centeredGroup);
+          } else if (catId === 'torso') {
+            previewGroup.add(buildPartsGroup(prop.proceduralParts, prop.transform));
+            if (prop.leftArmParts) {
+              const lArm = buildPartsGroup(prop.leftArmParts);
+              lArm.position.set(-0.56, 0.74, 0);
+              lArm.rotation.z = -0.08;
+              previewGroup.add(lArm);
+            }
+            if (prop.rightArmParts) {
+              const rArm = buildPartsGroup(prop.rightArmParts);
+              rArm.position.set(0.56, 0.74, 0);
+              rArm.rotation.z = 0.08;
+              previewGroup.add(rArm);
+            }
+          } else if (catId === 'legs') {
+            if (prop.waistParts) previewGroup.add(buildPartsGroup(prop.waistParts));
+            if (prop.leftLegParts) {
+              const lLeg = buildPartsGroup(prop.leftLegParts);
+              lLeg.position.set(-0.21, 0, 0);
+              previewGroup.add(lLeg);
+            }
+            if (prop.rightLegParts) {
+              const rLeg = buildPartsGroup(prop.rightLegParts);
+              rLeg.position.set(0.21, 0, 0);
+              previewGroup.add(rLeg);
+            }
+          } else if (catId === 'footwear') {
+            const leftShoe = buildPartsGroup(prop.proceduralParts);
+            leftShoe.position.set(-0.23, 0, 0);
+            const rightShoe = buildPartsGroup(prop.proceduralParts);
+            rightShoe.position.set(0.23, 0, 0);
+            previewGroup.add(leftShoe, rightShoe);
+          } else {
+            previewGroup.add(buildPartsGroup(prop.proceduralParts, prop.transform));
+          }
+
+          thumbScene.add(previewGroup);
+
+          const box = new THREE.Box3().setFromObject(previewGroup);
+          const center = box.getCenter(new THREE.Vector3());
+          const sizeVec = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.38);
+          const fovRad = THREE.MathUtils.degToRad(thumbCam.fov);
+          const dist = (maxDim / (2 * Math.tan(fovRad / 2))) * 1.48;
+
+          const azimuth = catId === 'face' ? 0.16 : 0.44;
+          const elevation = catId === 'face' ? 0.10 : 0.30;
+          thumbCam.position.set(
+            center.x + dist * Math.sin(azimuth) * Math.cos(elevation),
+            center.y + dist * Math.sin(elevation),
+            center.z + dist * Math.cos(azimuth) * Math.cos(elevation)
+          );
+          thumbCam.lookAt(center);
+
+          offscreenRenderer.render(thumbScene, thumbCam);
+          thumbnailDataUrls.set(prop.id, offscreenRenderer.domElement.toDataURL('image/png'));
+
+          thumbScene.remove(previewGroup);
+        }
+      }
+
+      offscreenRenderer.dispose();
+    }
+
+    /**
+     * ============================================================================
+     * 6. MAIN UNIFIED 3D SCENE, LIGHTING & PHYSICAL 3D TABLET PANEL
+     * ============================================================================
+     */
+    const webglContainer = document.getElementById('webgl-layer');
+    const css3dContainer = document.getElementById('css3d-layer');
+
+    const scene = new THREE.Scene();
+    const cssScene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0.0, 1.56, 5.45);
+
+    const webglRenderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    webglRenderer.setSize(window.innerWidth, window.innerHeight);
+    webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    webglRenderer.shadowMap.enabled = true;
+    webglRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    webglRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    webglRenderer.toneMappingExposure = 1.08;
+    webglContainer.appendChild(webglRenderer.domElement);
+
+    const cssRenderer = new CSS3DRenderer();
+    cssRenderer.setSize(window.innerWidth, window.innerHeight);
+    cssRenderer.domElement.style.position = 'absolute';
+    cssRenderer.domElement.style.inset = '0';
+    cssRenderer.domElement.style.pointerEvents = 'none';
+    css3dContainer.appendChild(cssRenderer.domElement);
+
+    const controls = new OrbitControls(camera, webglRenderer.domElement);
+    controls.target.set(0.0, 1.32, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = 2.1;
+    controls.maxDistance = 9.5;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.minPolarAngle = Math.PI * 0.16;
+    controls.update();
+
+    // Studio Lighting (Hemisphere + Soft Directional Key w/ Shadows + Rim)
+    const hemiLight = new THREE.HemisphereLight('#fffdf5', '#f3c6d8', 0.95);
+    hemiLight.position.set(0, 6, 0);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#fffaf0', 1.45);
+    keyLight.position.set(-2.2, 5.2, 4.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 14;
+    keyLight.shadow.camera.left = -3;
+    keyLight.shadow.camera.right = 3;
+    keyLight.shadow.camera.top = 4;
+    keyLight.shadow.camera.bottom = -1;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight('#ffe4e6', 0.55);
+    fillLight.position.set(3.5, 2.5, 3.0);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight('#e0f2fe', 0.8);
+    rimLight.position.set(-1.5, 3.8, -3.5);
+    scene.add(rimLight);
+
+    // Subtle Contact Shadow Under Character's Shoes
+    function createSoftContactShadow() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(128, 128, 14, 128, 128, 120);
+      grad.addColorStop(0, 'rgba(35, 20, 40, 0.34)');
+      grad.addColorStop(0.55, 'rgba(35, 20, 40, 0.14)');
+      grad.addColorStop(1, 'rgba(35, 20, 40, 0.0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+
+      const tex = new THREE.CanvasTexture(c);
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.9, 1.9),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+      );
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(RIG_CONFIG.characterPosition[0], 0.002, RIG_CONFIG.characterPosition[2]);
+      return plane;
+    }
+    scene.add(createSoftContactShadow());
+
+    // Sleek Dark-Slate 3D Tablet Panel (#1c1f26) Angled at x = +1.15, rotation.y = -0.24
+    const PANEL_DOM_W = 560;
+    const PANEL_DOM_H = 640;
+    const PANEL_WORLD_W = 2.34;
+    const PANEL_SCALE = PANEL_WORLD_W / PANEL_DOM_W;
+    const PANEL_WORLD_H = PANEL_DOM_H * PANEL_SCALE;
+    const PANEL_TRANSFORM = {
+      position: new THREE.Vector3(1.15, 1.40, -0.06),
+      rotation: new THREE.Euler(0, -0.24, 0)
+    };
+
+    const panelSlabGroup = new THREE.Group();
+    panelSlabGroup.position.copy(PANEL_TRANSFORM.position);
+    panelSlabGroup.rotation.copy(PANEL_TRANSFORM.rotation);
+
+    const outerBezelMesh = new THREE.Mesh(
+      new RoundedBoxGeometry(PANEL_WORLD_W + 0.14, PANEL_WORLD_H + 0.14, 0.12, 5, 0.055),
+      new THREE.MeshStandardMaterial({ color: '#2b303c', roughness: 0.42, metalness: 0.25 })
+    );
+    outerBezelMesh.castShadow = true;
+    outerBezelMesh.receiveShadow = true;
+    panelSlabGroup.add(outerBezelMesh);
+
+    const innerSlabMesh = new THREE.Mesh(
+      new RoundedBoxGeometry(PANEL_WORLD_W + 0.05, PANEL_WORLD_H + 0.05, 0.135, 5, 0.04),
+      new THREE.MeshStandardMaterial({ color: '#1c1f26', roughness: 0.55, metalness: 0.15 })
+    );
+    panelSlabGroup.add(innerSlabMesh);
+
+    scene.add(panelSlabGroup);
+
+    /**
+     * ============================================================================
+     * 7. ARTICULATED 3D CHARACTER RIG (WITH BEVELED CYLINDER HEAD R=0.42, H=0.72)
+     * ============================================================================
+     */
+    const characterRoot = new THREE.Group();
+    characterRoot.position.set(...RIG_CONFIG.characterPosition);
+    characterRoot.rotation.y = RIG_CONFIG.characterRotationY;
+    scene.add(characterRoot);
+
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: RIG_CONFIG.skinTone,
+      roughness: RIG_CONFIG.skinRoughness,
+      metalness: RIG_CONFIG.skinMetalness
+    });
+
+    const rigJoints = {
+      upperBody: new THREE.Group(),
+      torso: new THREE.Group(),
+      head: new THREE.Group(),
+      leftArm: new THREE.Group(),
+      rightArm: new THREE.Group(),
+      waist: new THREE.Group(),
+      leftLeg: new THREE.Group(),
+      rightLeg: new THREE.Group(),
+      leftFoot: new THREE.Group(),
+      rightFoot: new THREE.Group(),
+      neckAcc: new THREE.Group()
+    };
+
+    rigJoints.torso.position.set(...RIG_CONFIG.sockets.torso.position);
+    rigJoints.head.position.set(...RIG_CONFIG.sockets.head.position);
+    rigJoints.leftArm.position.set(...RIG_CONFIG.sockets.leftArm.position);
+    rigJoints.rightArm.position.set(...RIG_CONFIG.sockets.rightArm.position);
+    rigJoints.waist.position.set(0, 1.02, 0);
+    rigJoints.leftLeg.position.set(...RIG_CONFIG.sockets.leftLeg.position);
+    rigJoints.rightLeg.position.set(...RIG_CONFIG.sockets.rightLeg.position);
+    rigJoints.leftFoot.position.set(...RIG_CONFIG.sockets.leftFoot.position);
+    rigJoints.rightFoot.position.set(...RIG_CONFIG.sockets.rightFoot.position);
+    rigJoints.neckAcc.position.set(...RIG_CONFIG.sockets.neckAcc.position);
+
+    rigJoints.leftArm.rotation.z = -0.07;
+    rigJoints.rightArm.rotation.z = 0.07;
+
+    // Base Vinyl Body Meshes
+    const torsoBaseMesh = new THREE.Mesh(
+      new RoundedBoxGeometry(0.80, 0.80, 0.44, 5, 0.08),
+      skinMat
+    );
+    torsoBaseMesh.position.set(0, 0.40, 0);
+    torsoBaseMesh.castShadow = true;
+    torsoBaseMesh.receiveShadow = true;
+    rigJoints.torso.add(torsoBaseMesh);
+
+    const neckMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.16, 0.16, 20),
+      skinMat
+    );
+    neckMesh.position.set(0, 0.85, 0);
+    neckMesh.castShadow = true;
+    rigJoints.torso.add(neckMesh);
+
+    // Beveled Roblox-style vertical cylinder head centered at local (0, 0, 0), R = 0.42, H = 0.72
+    const headBaseMesh = new THREE.Mesh(
+      createBeveledRobloxHeadGeometry(HEAD_RADIUS, HEAD_HEIGHT),
+      skinMat
+    );
+    headBaseMesh.position.set(0, 0, 0);
+    headBaseMesh.castShadow = true;
+    headBaseMesh.receiveShadow = true;
+    rigJoints.head.add(headBaseMesh);
+
+    function buildVinylArm(side) {
+      const armGroup = new THREE.Group();
+      const armMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(0.30, 0.62, 0.32, 4, 0.065),
+        skinMat
+      );
+      armMesh.position.set(0, -0.31, 0);
+      armMesh.castShadow = true;
+      armMesh.receiveShadow = true;
+      armGroup.add(armMesh);
+
+      const handMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(0.26, 0.20, 0.26, 4, 0.06),
+        skinMat
+      );
+      handMesh.position.set(0, -0.66, 0.01);
+      handMesh.castShadow = true;
+      armGroup.add(handMesh);
+
+      const thumbMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(0.08, 0.11, 0.09, 3, 0.025),
+        skinMat
+      );
+      thumbMesh.position.set(side === 'left' ? 0.12 : -0.12, -0.64, 0.09);
+      armGroup.add(thumbMesh);
+      return armGroup;
+    }
+
+    rigJoints.leftArm.add(buildVinylArm('left'));
+    rigJoints.rightArm.add(buildVinylArm('right'));
+
+    const waistBaseMesh = new THREE.Mesh(
+      new RoundedBoxGeometry(0.78, 0.16, 0.42, 4, 0.05),
+      skinMat
+    );
+    waistBaseMesh.castShadow = true;
+    rigJoints.waist.add(waistBaseMesh);
+
+    function buildVinylLeg() {
+      const legMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(0.36, 0.80, 0.36, 4, 0.06),
+        skinMat
+      );
+      legMesh.position.set(0, -0.40, 0);
+      legMesh.castShadow = true;
+      legMesh.receiveShadow = true;
+      return legMesh;
+    }
+
+    rigJoints.leftLeg.add(buildVinylLeg());
+    rigJoints.rightLeg.add(buildVinylLeg());
+
+    rigJoints.upperBody.add(
+      rigJoints.torso,
+      rigJoints.head,
+      rigJoints.leftArm,
+      rigJoints.rightArm,
+      rigJoints.neckAcc
+    );
+
+    characterRoot.add(
+      rigJoints.upperBody,
+      rigJoints.waist,
+      rigJoints.leftLeg,
+      rigJoints.rightLeg,
+      rigJoints.leftFoot,
+      rigJoints.rightFoot
+    );
+
+    // Application State
+    const state = {
+      characterName: 'Alex',
+      activeCategory: 'hair',
+      panelMode: '3d', // '3d' or 'docked'
+      hairColorId: 'original',
+      skinTone: RIG_CONFIG.skinTone,
+      equipped: {
+        hair: 'spiky_chestnut',
+        face: 'classic_happy',
+        headAcc: 'studio_headphones',
+        torso: 'matte_black_hoodie',
+        legs: 'distressed_denim_jeans',
+        faceAcc: 'none',
+        neckAcc: 'none',
+        footwear: 'crisp_white_lowtops'
+      }
+    };
+
+    const mountedSlotObjects = new Map();
+    const activePopAnimations = [];
+
+    function registerPopAnimation(targetObj) {
+      if (!targetObj) return;
+      const baseScale = targetObj.scale.clone();
+      targetObj.scale.set(baseScale.x * 0.72, baseScale.y * 0.72, baseScale.z * 0.72);
+      activePopAnimations.push({
+        obj: targetObj,
+        baseScale,
+        elapsed: 0,
+        duration: 0.32
+      });
+    }
+
+    function clearSlotMounts(catId) {
+      const existing = mountedSlotObjects.get(catId);
+      if (existing) {
+        for (const entry of existing) {
+          if (entry.parent && entry.mesh) {
+            entry.parent.remove(entry.mesh);
+          }
+        }
+      }
+      mountedSlotObjects.set(catId, []);
+    }
+
+    function equipProp(catId, propId, animatePop = true) {
+      state.equipped[catId] = propId;
+      clearSlotMounts(catId);
+
+      if (!propId || propId === 'none') {
+        renderPanelUI();
+        return;
+      }
+
+      const propDef = PROP_CATALOG[catId]?.find((p) => p.id === propId);
+      if (!propDef) return;
+
+      const hairSwatch =
+        catId === 'hair'
+          ? HAIR_COLOR_SWATCHES.find((s) => s.id === state.hairColorId) || null
+          : null;
+
+      const newMounts = [];
+      const addMount = (parent, group) => {
+        parent.add(group);
+        newMounts.push({ parent, mesh: group });
+        if (animatePop) registerPopAnimation(group);
+      };
+
+      if (catId === 'hair' || catId === 'face' || catId === 'headAcc' || catId === 'faceAcc') {
+        addMount(rigJoints.head, buildPartsGroup(propDef.proceduralParts, propDef.transform, hairSwatch));
+      } else if (catId === 'neckAcc') {
+        addMount(rigJoints.neckAcc, buildPartsGroup(propDef.proceduralParts, propDef.transform));
+      } else if (catId === 'torso') {
+        addMount(rigJoints.torso, buildPartsGroup(propDef.proceduralParts, propDef.transform));
+        if (propDef.leftArmParts) {
+          addMount(rigJoints.leftArm, buildPartsGroup(propDef.leftArmParts));
+        }
+        if (propDef.rightArmParts) {
+          addMount(rigJoints.rightArm, buildPartsGroup(propDef.rightArmParts));
+        }
+      } else if (catId === 'legs') {
+        if (propDef.waistParts) {
+          addMount(rigJoints.waist, buildPartsGroup(propDef.waistParts));
+        }
+        if (propDef.leftLegParts) {
+          addMount(rigJoints.leftLeg, buildPartsGroup(propDef.leftLegParts));
+        }
+        if (propDef.rightLegParts) {
+          addMount(rigJoints.rightLeg, buildPartsGroup(propDef.rightLegParts));
+        }
+      } else if (catId === 'footwear') {
+        addMount(rigJoints.leftFoot, buildPartsGroup(propDef.proceduralParts, propDef.transform));
+        addMount(rigJoints.rightFoot, buildPartsGroup(propDef.proceduralParts, propDef.transform));
+      }
+
+      mountedSlotObjects.set(catId, newMounts);
+      renderPanelUI();
+    }
+
+    /**
+     * ============================================================================
+     * 8. PANEL UI (3D SPACE MATRIX3D PANEL + FLAT DOCKED PANEL TOGGLE)
+     * ============================================================================
+     */
+    const panelDomEl = document.createElement('div');
+    panelDomEl.className = 'panel-surface';
+    panelDomEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    panelDomEl.addEventListener('wheel', (e) => e.stopPropagation());
+
+    const panelCssObj = new CSS3DObject(panelDomEl);
+    panelCssObj.position.copy(PANEL_TRANSFORM.position);
+    panelCssObj.rotation.copy(PANEL_TRANSFORM.rotation);
+    panelCssObj.translateZ(0.07);
+    panelCssObj.scale.setScalar(PANEL_SCALE);
+    cssScene.add(panelCssObj);
+
+    const dockedHostEl = document.getElementById('docked-panel-host');
+    const mode3dBtn = document.getElementById('mode-3d-btn');
+    const modeDockedBtn = document.getElementById('mode-docked-btn');
+
+    function setPanelMode(mode) {
+      state.panelMode = mode;
+      if (mode === '3d') {
+        dockedHostEl.classList.remove('active');
+        panelSlabGroup.visible = true;
+        panelCssObj.visible = true;
+        if (panelDomEl.parentElement === dockedHostEl) {
+          dockedHostEl.removeChild(panelDomEl);
+        }
+        if (!cssScene.children.includes(panelCssObj)) {
+          cssScene.add(panelCssObj);
+        }
+        panelCssObj.element = panelDomEl;
+        cssRenderer.domElement.style.display = 'block';
+
+        mode3dBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/20 text-white shadow-sm transition';
+        modeDockedBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-white/75 hover:text-white hover:bg-white/10 transition';
+      } else {
+        panelSlabGroup.visible = false;
+        panelCssObj.visible = false;
+        cssRenderer.domElement.style.display = 'none';
+        dockedHostEl.appendChild(panelDomEl);
+        dockedHostEl.classList.add('active');
+
+        modeDockedBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/20 text-white shadow-sm transition';
+        mode3dBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-white/75 hover:text-white hover:bg-white/10 transition';
+      }
+    }
+
+    mode3dBtn.addEventListener('click', () => setPanelMode('3d'));
+    modeDockedBtn.addEventListener('click', () => setPanelMode('docked'));
+
+    // Name Pill Input Wiring
+    const floatingNamePillEl = document.getElementById('floating-name-pill');
+    const nameInputEl = document.getElementById('character-name-input');
+    nameInputEl.addEventListener('input', (e) => {
+      state.characterName = e.target.value;
+    });
+    floatingNamePillEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    function renderPanelUI() {
+      const activeTabMeta = CATEGORY_TABS.find((t) => t.id === state.activeCategory) || CATEGORY_TABS[0];
+      const items = PROP_CATALOG[state.activeCategory] || [];
+      const currentEquippedId = state.equipped[state.activeCategory];
+
+      const tabsHtml = CATEGORY_TABS.map((tab) => {
+        const isActive = tab.id === state.activeCategory;
+        return `
+          <button type="button" data-cat-tab="${tab.id}" class="cat-tab-btn ${isActive ? 'active' : ''}" title="${tab.label}">
+            ${tab.svg}
+            <span class="cat-tab-label">${tab.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Hair Color Swatch Sub-bar when Hair category is active
+      let subBarHtml = '';
+      if (state.activeCategory === 'hair') {
+        const swatchesHtml = HAIR_COLOR_SWATCHES.map((sw) => {
+          const isSwActive = state.hairColorId === sw.id;
+          return `
+            <button
+              type="button"
+              data-hair-swatch="${sw.id}"
+              title="${sw.label}"
+              class="swatch-btn ${isSwActive ? 'active' : ''}"
+              style="background: ${sw.preview};"
+            ></button>
+          `;
+        }).join('');
+
+        subBarHtml = `
+          <div class="swatch-strip">
+            <span class="text-[11px] font-semibold text-slate-400">Hair Tint</span>
+            <div class="flex items-center gap-2">${swatchesHtml}</div>
+          </div>
+        `;
+      }
+
+      let cardsHtml = '';
+
+      if (activeTabMeta.allowNone) {
+        const isNoneSelected = !currentEquippedId || currentEquippedId === 'none';
+        cardsHtml += `
+          <div data-prop-select="none" class="prop-card ${isNoneSelected ? 'selected' : ''}">
+            ${
+              isNoneSelected
+                ? `<div class="prop-check-badge"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>`
+                : ''
+            }
+            <div class="prop-thumb-wrap">
+              <div class="w-14 h-14 rounded-full border-2 border-dashed border-slate-500/60 flex items-center justify-center text-slate-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
+              </div>
+            </div>
+            <div class="prop-card-title">None</div>
+          </div>
+        `;
+      }
+
+      for (const prop of items) {
+        const isSelected = currentEquippedId === prop.id;
+        const thumbSrc = thumbnailDataUrls.get(prop.id) || '';
+        cardsHtml += `
+          <div data-prop-select="${prop.id}" class="prop-card ${isSelected ? 'selected' : ''}">
+            ${
+              isSelected
+                ? `<div class="prop-check-badge"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>`
+                : ''
+            }
+            <div class="prop-thumb-wrap">
+              <img src="${thumbSrc}" alt="${prop.name}" class="prop-thumb-img" draggable="false" />
+            </div>
+            <div class="prop-card-title">${prop.name}</div>
+          </div>
+        `;
+      }
+
+      panelDomEl.innerHTML = `
+        <div class="cat-tabs-strip">${tabsHtml}</div>
+        ${subBarHtml}
+        <div class="prop-grid-container">${cardsHtml}</div>
+        <div class="panel-footer">
+          <button type="button" id="panel-randomize-btn" class="panel-btn" title="Randomize Outfit">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            <span>Randomize</span>
+          </button>
+          <button type="button" id="panel-export-btn" class="panel-btn panel-btn-primary">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Export Character</span>
+          </button>
+        </div>
+      `;
+
+      panelDomEl.querySelectorAll('[data-cat-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeCategory = btn.getAttribute('data-cat-tab');
+          renderPanelUI();
+        });
+      });
+
+      panelDomEl.querySelectorAll('[data-hair-swatch]').forEach((swBtn) => {
+        swBtn.addEventListener('click', () => {
+          state.hairColorId = swBtn.getAttribute('data-hair-swatch');
+          if (state.equipped.hair && state.equipped.hair !== 'none') {
+            equipProp('hair', state.equipped.hair, true);
+          } else {
+            renderPanelUI();
+          }
+        });
+      });
+
+      panelDomEl.querySelectorAll('[data-prop-select]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const propId = card.getAttribute('data-prop-select');
+          equipProp(state.activeCategory, propId, true);
+        });
+      });
+
+      panelDomEl.querySelector('#panel-randomize-btn').addEventListener('click', randomizeCharacter);
+      panelDomEl.querySelector('#panel-export-btn').addEventListener('click', openExportModal);
+    }
+
+    function randomizeCharacter() {
+      const randomSwatch = HAIR_COLOR_SWATCHES[Math.floor(Math.random() * HAIR_COLOR_SWATCHES.length)];
+      state.hairColorId = randomSwatch.id;
+      for (const tab of CATEGORY_TABS) {
+        const list = PROP_CATALOG[tab.id];
+        const choices = tab.allowNone ? ['none', ...list.map((i) => i.id)] : list.map((i) => i.id);
+        const pick = choices[Math.floor(Math.random() * choices.length)];
+        equipProp(tab.id, pick, true);
+      }
+      showToast('Randomized avatar outfit!');
+    }
+
+    /**
+     * ============================================================================
+     * 9. CAMERA ANGLE PRESETS & REAL-TIME 3D HEAD PROJECTION FOR NAME PILL
+     * ============================================================================
+     */
+    let cameraTween = null;
+
+    function getResponsiveBaseDistance() {
+      const aspect = window.innerWidth / window.innerHeight;
+      if (aspect < 0.75) return 7.8;
+      if (aspect < 1.1) return 6.4;
+      return 5.45;
+    }
+
+    const CAMERA_PRESETS = {
+      full: () => ({
+        pos: new THREE.Vector3(0.0, 1.56, getResponsiveBaseDistance()),
+        target: new THREE.Vector3(0.0, 1.32, 0)
+      }),
+      face: () => ({
+        pos: new THREE.Vector3(-0.75, 2.28, 2.35),
+        target: new THREE.Vector3(-1.15, 2.24, 0)
+      }),
+      back: () => ({
+        pos: new THREE.Vector3(-2.35, 1.65, -3.65),
+        target: new THREE.Vector3(-1.15, 1.35, 0)
+      }),
+      reset: () => ({
+        pos: new THREE.Vector3(0.0, 1.56, getResponsiveBaseDistance()),
+        target: new THREE.Vector3(0.0, 1.32, 0)
+      })
+    };
+
+    document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-cam');
+        const presetFn = CAMERA_PRESETS[key];
+        if (!presetFn) return;
+        const { pos, target } = presetFn();
+        cameraTween = {
+          startPos: camera.position.clone(),
+          endPos: pos,
+          startTarget: controls.target.clone(),
+          endTarget: target,
+          t: 0,
+          duration: 0.55
+        };
+
+        document.querySelectorAll('.cam-preset-btn').forEach((b) => {
+          b.classList.remove('bg-white/20', 'text-white', 'shadow-sm');
+          b.classList.add('text-white/80');
+        });
+        btn.classList.add('bg-white/20', 'text-white', 'shadow-sm');
+        btn.classList.remove('text-white/80');
+      });
+    });
+
+    const _headAnchorWorld = new THREE.Vector3();
+
+    function updateFloatingNamePillProjection() {
+      // Track exact world point directly above the character's cylindrical head
+      _headAnchorWorld.set(0, HEAD_HEIGHT * 0.5 + 0.34, 0);
+      rigJoints.head.localToWorld(_headAnchorWorld);
+      _headAnchorWorld.project(camera);
+
+      // Hide if behind camera
+      if (_headAnchorWorld.z > 1) {
+        floatingNamePillEl.style.opacity = '0';
+        floatingNamePillEl.style.pointerEvents = 'none';
+        return;
+      }
+
+      const screenX = (_headAnchorWorld.x * 0.5 + 0.5) * window.innerWidth;
+      const screenY = (-_headAnchorWorld.y * 0.5 + 0.5) * window.innerHeight;
+
+      floatingNamePillEl.style.opacity = '1';
+      floatingNamePillEl.style.pointerEvents = 'auto';
+      floatingNamePillEl.style.left = `${screenX.toFixed(1)}px`;
+      floatingNamePillEl.style.top = `${screenY.toFixed(1)}px`;
+    }
+
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      webglRenderer.setSize(w, h);
+      cssRenderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+
+    /**
+     * ============================================================================
+     * 10. EXPORT & STANDALONE REBUILD CHARACTER SYSTEM (JSON + rebuildCharacter.js)
+     * ============================================================================
+     */
+    function buildCharacterBlueprintJSON() {
+      const swatch = HAIR_COLOR_SWATCHES.find((s) => s.id === state.hairColorId) || HAIR_COLOR_SWATCHES[0];
+      return {
+        schemaVersion: '2.0.0',
+        generator: '3D Vinyl Avatar Customizer Studio',
+        exportedAt: new Date().toISOString(),
+        characterName: (state.characterName || 'Alex').trim() || 'Alex',
+        colors: {
+          skinTone: state.skinTone,
+          hairColorId: state.hairColorId,
+          hairPrimaryHex: swatch.primary,
+          hairSecondaryHex: swatch.secondary
+        },
+        headGeometry: {
+          type: 'BeveledCylinder',
+          radius: HEAD_RADIUS,
+          height: HEAD_HEIGHT,
+          faceArcAngle: FACE_ARC_ANGLE
+        },
+        equipped: {
+          hair: state.equipped.hair,
+          face: state.equipped.face,
+          headAcc: state.equipped.headAcc,
+          torso: state.equipped.torso,
+          legs: state.equipped.legs,
+          faceAcc: state.equipped.faceAcc,
+          neckAcc: state.equipped.neckAcc,
+          footwear: state.equipped.footwear
+        }
+      };
+    }
+
+    function buildStandaloneRebuildScript() {
+      const catalogSerialized = JSON.stringify(PROP_CATALOG, null, 2);
+      return `/**
+ * Standalone Three.js Character Reconstruction Helper
+ * Generated by 3D Vinyl Avatar Customizer Studio
+ *
+ * Usage:
+ *   import * as THREE from 'three';
+ *   import { rebuildCharacter } from './rebuildCharacter.js';
+ *   const avatarGroup = rebuildCharacter(THREE, blueprintJson);
+ *   scene.add(avatarGroup);
+ */
+
+const PROP_CATALOG = ${catalogSerialized};
+
+export function rebuildCharacter(THREE, blueprint) {
+  const R = blueprint?.headGeometry?.radius ?? 0.42;
+  const H = blueprint?.headGeometry?.height ?? 0.72;
+  const ARC = blueprint?.headGeometry?.faceArcAngle ?? Math.PI * 0.54;
+
+  const root = new THREE.Group();
+  root.name = blueprint?.characterName || 'VinylAvatar';
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: blueprint?.colors?.skinTone || '#ffdbac',
+    roughness: 0.36,
+    metalness: 0.04
+  });
+
+  // 1. Build Beveled Roblox-Style Vertical Cylinder Head (centered at 0,0,0)
+  function createHeadGeo() {
+    const bevel = 0.085;
+    const halfH = H / 2;
+    const innerR = R - bevel;
+    const straightHalfH = halfH - bevel;
+    const pts = [new THREE.Vector2(0, -halfH), new THREE.Vector2(innerR, -halfH)];
+    for (let i = 1; i <= 8; i++) {
+      const a = -Math.PI / 2 + (i / 8) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(innerR + Math.cos(a) * bevel, -straightHalfH + Math.sin(a) * bevel));
+    }
+    pts.push(new THREE.Vector2(R, straightHalfH));
+    for (let i = 1; i <= 8; i++) {
+      const a = (i / 8) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(innerR + Math.cos(a) * bevel, straightHalfH + Math.sin(a) * bevel));
+    }
+    pts.push(new THREE.Vector2(0, halfH));
+    // LatheGeometry is built-in to THREE
+    const geo = new THREE.LatheGeometry(pts, 40);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // 2. High-DPI 512x512 Face Expression Texture centered at cx = 256
+  function createFaceTexture(expr) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (expr === 'confident_smirk') {
+      ctx.strokeStyle = '#111318'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(152, 160); ctx.quadraticCurveTo(186, 138, 220, 158); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(294, 174); ctx.lineTo(358, 160); ctx.stroke();
+      ctx.fillStyle = '#111318'; ctx.beginPath(); ctx.ellipse(186, 215, 21, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(179, 201, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111318'; ctx.lineWidth = 15; ctx.beginPath(); ctx.arc(326, 222, 24, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+      ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(202, 322); ctx.quadraticCurveTo(272, 346, 330, 298); ctx.stroke();
+    } else if (expr === 'star_struck_grin') {
+      const star = (cx, cy, r1, r2, col) => {
+        let rot = Math.PI * 1.5; ctx.beginPath(); ctx.moveTo(cx, cy - r1);
+        for (let i = 0; i < 4; i++) {
+          ctx.lineTo(cx + Math.cos(rot) * r1, cy + Math.sin(rot) * r1); rot += Math.PI / 4;
+          ctx.lineTo(cx + Math.cos(rot) * r2, cy + Math.sin(rot) * r2); rot += Math.PI / 4;
+        }
+        ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      };
+      star(186, 215, 42, 16, '#111318'); star(326, 215, 42, 16, '#111318');
+      star(186, 215, 22, 8, '#fbbf24'); star(326, 215, 22, 8, '#fbbf24');
+      ctx.fillStyle = '#111318'; ctx.beginPath(); ctx.moveTo(198, 296); ctx.lineTo(314, 296); ctx.arc(256, 296, 58, 0, Math.PI); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(256, 336, 30, Math.PI, 0); ctx.fill();
+    } else {
+      ctx.fillStyle = '#111318'; ctx.beginPath(); ctx.ellipse(186, 215, 22, 38, 0, 0, Math.PI * 2); ctx.ellipse(326, 215, 22, 38, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(179, 200, 8, 0, Math.PI * 2); ctx.arc(319, 200, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111318'; ctx.lineWidth = 17; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(256, 282, 62, 0.17 * Math.PI, 0.83 * Math.PI); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // 3. Construct Rig Sockets
+  const sockets = {
+    head: new THREE.Group(),
+    torso: new THREE.Group(),
+    leftArm: new THREE.Group(),
+    rightArm: new THREE.Group(),
+    waist: new THREE.Group(),
+    leftLeg: new THREE.Group(),
+    rightLeg: new THREE.Group(),
+    leftFoot: new THREE.Group(),
+    rightFoot: new THREE.Group(),
+    neckAcc: new THREE.Group()
+  };
+
+  sockets.head.position.set(0, 2.24, 0);
+  sockets.torso.position.set(0, 1.06, 0);
+  sockets.leftArm.position.set(-0.57, 1.80, 0);
+  sockets.rightArm.position.set(0.57, 1.80, 0);
+  sockets.waist.position.set(0, 1.02, 0);
+  sockets.leftLeg.position.set(-0.22, 1.02, 0);
+  sockets.rightLeg.position.set(0.22, 1.02, 0);
+  sockets.leftFoot.position.set(-0.22, 0, 0.03);
+  sockets.rightFoot.position.set(0.22, 0, 0.03);
+  sockets.neckAcc.position.set(0, 1.85, 0);
+  sockets.leftArm.rotation.z = -0.07;
+  sockets.rightArm.rotation.z = 0.07;
+
+  const addBodyBox = (parent, w, h, d, pos) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skinMat);
+    m.position.set(...pos);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+  };
+
+  const headMesh = new THREE.Mesh(createHeadGeo(), skinMat);
+  headMesh.castShadow = headMesh.receiveShadow = true;
+  sockets.head.add(headMesh);
+
+  addBodyBox(sockets.torso, 0.80, 0.80, 0.44, [0, 0.40, 0]);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.16, 20), skinMat);
+  neckMesh.position.set(0, 0.85, 0);
+  sockets.torso.add(neckMesh);
+  addBodyBox(sockets.leftArm, 0.30, 0.62, 0.32, [0, -0.31, 0]);
+  addBodyBox(sockets.leftArm, 0.26, 0.20, 0.26, [0, -0.66, 0.01]);
+  addBodyBox(sockets.rightArm, 0.30, 0.62, 0.32, [0, -0.31, 0]);
+  addBodyBox(sockets.rightArm, 0.26, 0.20, 0.26, [0, -0.66, 0.01]);
+  addBodyBox(sockets.waist, 0.78, 0.16, 0.42, [0, 0, 0]);
+  addBodyBox(sockets.leftLeg, 0.36, 0.80, 0.36, [0, -0.40, 0]);
+  addBodyBox(sockets.rightLeg, 0.36, 0.80, 0.36, [0, -0.40, 0]);
+
+  // 4. Build Equipped Props
+  function buildGroup(parts = [], transform = null, tint = null) {
+    const g = new THREE.Group();
+    for (const p of parts) {
+      if (p.type === 'curvedFaceDecal') {
+        const decalGeo = new THREE.CylinderGeometry(R + 0.004, R + 0.004, H * 0.68, 32, 1, true, -ARC / 2, ARC);
+        const decalMat = new THREE.MeshBasicMaterial({
+          map: createFaceTexture(p.expressionType),
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1
+        });
+        g.add(new THREE.Mesh(decalGeo, decalMat));
+        continue;
+      }
+      const a = p.args || [];
+      let geo;
+      if (p.type === 'sphere') geo = new THREE.SphereGeometry(a[0], a[1] ?? 16, a[2] ?? 12, a[3] ?? 0, a[4] ?? Math.PI * 2, a[5] ?? 0, a[6] ?? Math.PI);
+      else if (p.type === 'cylinder') geo = new THREE.CylinderGeometry(a[0], a[1], a[2], a[3] ?? 16, a[4] ?? 1, a[5] ?? false, a[6] ?? 0, a[7] ?? Math.PI * 2);
+      else if (p.type === 'cone') geo = new THREE.ConeGeometry(a[0], a[1], a[2] ?? 8);
+      else if (p.type === 'torus') geo = new THREE.TorusGeometry(a[0], a[1], a[2] ?? 12, a[3] ?? 24, a[4] ?? Math.PI * 2);
+      else geo = new THREE.BoxGeometry(a[0] ?? 0.1, a[1] ?? 0.1, a[2] ?? 0.1);
+
+      const matCfg = { ...(p.mat || {}) };
+      if (tint && p.tintRole === 'primary' && tint.hairPrimaryHex) matCfg.color = tint.hairPrimaryHex;
+      if (tint && p.tintRole === 'secondary' && tint.hairSecondaryHex) matCfg.color = tint.hairSecondaryHex;
+      if (matCfg.doubleSide) { matCfg.side = THREE.DoubleSide; delete matCfg.doubleSide; }
+
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(matCfg));
+      mesh.castShadow = mesh.receiveShadow = true;
+      if (p.pos) mesh.position.set(...p.pos);
+      if (p.rot) mesh.rotation.set(...p.rot);
+      g.add(mesh);
+    }
+    if (transform?.position) g.position.set(...transform.position);
+    if (transform?.rotation) g.rotation.set(...transform.rotation);
+    if (transform?.scale) g.scale.set(...transform.scale);
+    return g;
+  }
+
+  const equipped = blueprint?.equipped || {};
+  Object.entries(equipped).forEach(([cat, propId]) => {
+    if (!propId || propId === 'none') return;
+    const prop = PROP_CATALOG[cat]?.find((item) => item.id === propId);
+    if (!prop) return;
+    if (cat === 'torso') {
+      sockets.torso.add(buildGroup(prop.proceduralParts, prop.transform));
+      if (prop.leftArmParts) sockets.leftArm.add(buildGroup(prop.leftArmParts));
+      if (prop.rightArmParts) sockets.rightArm.add(buildGroup(prop.rightArmParts));
+    } else if (cat === 'legs') {
+      if (prop.waistParts) sockets.waist.add(buildGroup(prop.waistParts));
+      if (prop.leftLegParts) sockets.leftLeg.add(buildGroup(prop.leftLegParts));
+      if (prop.rightLegParts) sockets.rightLeg.add(buildGroup(prop.rightLegParts));
+    } else if (cat === 'footwear') {
+      sockets.leftFoot.add(buildGroup(prop.proceduralParts, prop.transform));
+      sockets.rightFoot.add(buildGroup(prop.proceduralParts, prop.transform));
+    } else if (sockets[prop.socket]) {
+      const tint = cat === 'hair' ? blueprint?.colors : null;
+      sockets[prop.socket].add(buildGroup(prop.proceduralParts, prop.transform, tint));
+    }
+  });
+
+  Object.values(sockets).forEach((s) => root.add(s));
+  return root;
+}
+`;
+    }
+
+    // Toast notification helper
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toastEl = document.getElementById('studio-toast');
+      const dotEl = document.getElementById('studio-toast-dot');
+      const textEl = document.getElementById('studio-toast-text');
+      textEl.textContent = message;
+      dotEl.className = `w-2 h-2 rounded-full ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      toastEl.classList.remove('opacity-0', 'translate-y-[8px]');
+      toastEl.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-[8px]');
+        toastEl.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function copyTextFallback(textareaEl, label) {
+      textareaEl.focus();
+      textareaEl.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copied to clipboard!`);
+      } catch (err) {
+        showToast('Please press Ctrl+C / Cmd+C to copy.', true);
+      }
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Export Modal Wiring
+    const exportModal = document.getElementById('export-modal');
+    const jsonOutputEl = document.getElementById('export-json-output');
+    const codeOutputEl = document.getElementById('export-code-output');
+    const importInputEl = document.getElementById('import-json-input');
+    const importFileEl = document.getElementById('import-file-input');
+
+    function openExportModal() {
+      const blueprint = buildCharacterBlueprintJSON();
+      jsonOutputEl.value = JSON.stringify(blueprint, null, 2);
+      codeOutputEl.value = buildStandaloneRebuildScript();
+      exportModal.classList.remove('hidden');
+      exportModal.classList.add('flex');
+    }
+
+    function closeExportModal() {
+      exportModal.classList.add('hidden');
+      exportModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-export-modal').addEventListener('click', closeExportModal);
+    exportModal.addEventListener('click', (e) => {
+      if (e.target === exportModal) closeExportModal();
+    });
+
+    document.querySelectorAll('[data-export-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const targetTab = tabBtn.getAttribute('data-export-tab');
+        document.querySelectorAll('[data-export-tab]').forEach((b) => {
+          b.className = 'export-tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white';
+        });
+        tabBtn.className = 'export-tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold bg-[#181b23] text-blue-400 border-t border-x border-white/10';
+
+        ['json', 'code', 'import'].forEach((pane) => {
+          const el = document.getElementById(`export-pane-${pane}`);
+          el.classList.toggle('hidden', pane !== targetTab);
+        });
+      });
+    });
+
+    document.getElementById('copy-json-btn').addEventListener('click', () => {
+      copyTextFallback(jsonOutputEl, 'JSON Blueprint');
+    });
+
+    document.getElementById('download-json-btn').addEventListener('click', () => {
+      const slug = (state.characterName || 'avatar').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const blob = new Blob([jsonOutputEl.value], { type: 'application/json' });
+      triggerDownload(blob, `${slug}-blueprint.json`);
+      showToast('Downloaded JSON blueprint!');
+    });
+
+    document.getElementById('copy-code-btn').addEventListener('click', () => {
+      copyTextFallback(codeOutputEl, 'rebuildCharacter.js');
+    });
+
+    document.getElementById('download-code-btn').addEventListener('click', () => {
+      const blob = new Blob([codeOutputEl.value], { type: 'application/javascript' });
+      triggerDownload(blob, 'rebuildCharacter.js');
+      showToast('Downloaded rebuildCharacter.js!');
+    });
+
+    importFileEl.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        importInputEl.value = String(reader.result || '');
+      };
+      reader.readAsText(file);
+    });
+
+    function applyImportedBlueprint(rawText) {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (!parsed || typeof parsed !== 'object' || !parsed.equipped) {
+          throw new Error('Invalid JSON blueprint');
+        }
+
+        if (typeof parsed.characterName === 'string') {
+          state.characterName = parsed.characterName.slice(0, 24);
+          nameInputEl.value = state.characterName;
+        }
+
+        if (parsed.colors?.skinTone) {
+          state.skinTone = parsed.colors.skinTone;
+          skinMat.color.set(parsed.colors.skinTone);
+        }
+
+        if (parsed.colors?.hairColorId) {
+          state.hairColorId = parsed.colors.hairColorId;
+        }
+
+        for (const tab of CATEGORY_TABS) {
+          const val = parsed.equipped[tab.id];
+          const propId = typeof val === 'string' ? val : val?.id || 'none';
+          const isKnown = propId === 'none' || PROP_CATALOG[tab.id]?.some((p) => p.id === propId);
+          if (isKnown) {
+            equipProp(tab.id, propId, true);
+          }
+        }
+
+        renderPanelUI();
+        closeExportModal();
+        showToast(`Rebuilt "${state.characterName || 'Avatar'}" from JSON blueprint!`);
+      } catch (err) {
+        showToast('Invalid JSON blueprint format. Check syntax and try again.', true);
+      }
+    }
+
+    document.getElementById('apply-import-btn').addEventListener('click', () => {
+      applyImportedBlueprint(importInputEl.value);
+    });
+
+    /**
+     * ============================================================================
+     * 11. MAIN 60FPS ANIMATION LOOP & WINDOW ONLOAD BOOTSTRAP
+     * ============================================================================
+     */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Gentle idle breathing & subtle head look
+      const breathWave = Math.sin(elapsed * 2.1);
+      const breathOffset = breathWave * 0.014;
+      rigJoints.upperBody.position.y = breathOffset;
+      rigJoints.leftArm.rotation.z = -0.07 - breathWave * 0.018;
+      rigJoints.rightArm.rotation.z = 0.07 + breathWave * 0.018;
+      rigJoints.head.rotation.y = Math.sin(elapsed * 1.15) * 0.04;
+      rigJoints.head.rotation.x = Math.cos(elapsed * 1.5) * 0.018;
+
+      // Elastic spring-pop animations when equipping items
+      for (let i = activePopAnimations.length - 1; i >= 0; i--) {
+        const anim = activePopAnimations[i];
+        anim.elapsed += dt;
+        const p = Math.min(anim.elapsed / anim.duration, 1);
+        const spring = 1 - Math.pow(1 - p, 3) * Math.cos(p * Math.PI * 1.6);
+        const factor = 0.72 + 0.28 * spring;
+        anim.obj.scale.set(
+          anim.baseScale.x * factor,
+          anim.baseScale.y * factor,
+          anim.baseScale.z * factor
+        );
+        if (p >= 1) {
+          anim.obj.scale.copy(anim.baseScale);
+          activePopAnimations.splice(i, 1);
+        }
+      }
+
+      // Smooth camera angle transitions
+      if (cameraTween) {
+        cameraTween.t += dt;
+        const progress = Math.min(cameraTween.t / cameraTween.duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 3);
+        camera.position.lerpVectors(cameraTween.startPos, cameraTween.endPos, ease);
+        controls.target.lerpVectors(cameraTween.startTarget, cameraTween.endTarget, ease);
+        if (progress >= 1) cameraTween = null;
+      }
+
+      controls.update();
+
+      // Project floating name pill above the character's head
+      updateFloatingNamePillProjection();
+
+      webglRenderer.render(scene, camera);
+      if (state.panelMode === '3d') {
+        cssRenderer.render(cssScene, camera);
+      }
+    }
+
+    window.addEventListener('load', () => {
+      camera.position.z = getResponsiveBaseDistance();
+      controls.update();
+
+      // Auto-switch to Flat Docked Panel on very narrow mobile viewports for effortless tapping
+      if (window.innerWidth < 680) {
+        setPanelMode('docked');
+      }
+
+      generateAllPropThumbnails();
+
+      for (const [catId, propId] of Object.entries(state.equipped)) {
+        equipProp(catId, propId, false);
+      }
+
+      renderPanelUI();
+      animate();
+    });
+  </script>
+</body>
+</html>
