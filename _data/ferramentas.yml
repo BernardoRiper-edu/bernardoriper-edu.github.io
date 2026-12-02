@@ -17,3 +17,8 @@
   descricao: "Organize os lugares da turma numa sala 3D: escolha entre 14 formações com uso pedagógico, sente os alunos nas carteiras e exporte o mapa em visão superior com os nomes sobre as mesas."
   url: /escola/ferramentas/mapa-de-sala/
   imagem: /assets/ferramentas/classmap-3d.jpg
+
+- titulo: "Assistente de Ensino"
+  descricao: "Um assistente de IA num busto robótico DIY impresso em 3D: tire dúvidas pelo chat e ouça as respostas com voz e sincronia labial. Personalize crânio, olhos, orelhas, nariz e mandíbula, escolha acabamentos metálicos ou abra a cabeça para ver servos, fios e placas."
+  url: /escola/ferramentas/assistente-de-ensino/
+  imagem: /assets/ferramentas/assistente-de-ensino.gif
