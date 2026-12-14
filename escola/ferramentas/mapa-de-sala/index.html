@@ -121,6 +121,23 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .mhead h3{flex:1;margin:0;font-size:22px;font-weight:700}
 .mbox img{width:100%;border:1px solid var(--line);border-radius:10px;display:block;margin:12px 0;background:#fff}
 .mrow{display:flex;gap:8px;flex-wrap:wrap}.mrow button{flex:1 1 160px}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit;padding:10px 12px;font:inherit;font-size:16px}
+.rtypes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.rtypes button{display:grid;gap:2px;text-align:left;align-content:start;background:var(--panel);padding:10px 12px}
+.rtypes button b{font-size:14px;font-weight:600}.rtypes button span{font-size:13px;color:var(--mute);font-weight:400}
+.rtypes button.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.rpick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.rpick.one{grid-template-columns:minmax(0,1fr) auto}.rpick.one #rBwrap{display:none}
+.rh{margin:18px 0 8px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rh small{font-weight:400;color:var(--mute);font-size:13px}
+.rlist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(300px,34dvh);overflow-y:auto;overscroll-behavior:contain}
+.rlist li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.rlist .rt{flex:1;font-size:14px;line-height:1.3}
+.rico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}
+.rico.apart{background:#d62828}.rico.alone{background:#c98200}.rico.together{background:#2a9d4b}
+.rst{font-size:13px;white-space:nowrap;color:var(--mute)}.rst.ok{color:#2a9d4b}.rst.bad{color:#d62828}
+.rlist li.empty{border-style:dashed;color:var(--mute);font-size:14px;padding:12px}
+.rres{min-height:1.4em;font-size:14px;margin:12px 0;line-height:1.45}.rres b{font-weight:600}
+@media(max-width:600px){.rtypes{grid-template-columns:1fr}.rpick{grid-template-columns:1fr 1fr}.rpick button{grid-column:1/-1}.rpick.one{grid-template-columns:1fr}}
 .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-220%);opacity:0;background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;transition:transform .3s,opacity .3s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.show{transform:translate(-50%,0);opacity:1}
 .err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute)}
@@ -194,7 +211,10 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
     <h2>Alunos <small id="count"></small></h2>
     <div class="stack">
      <button id="editNames">Lista de alunos</button>
+     <button id="editRules">Regras de relação</button>
      <div class="grid3"><button id="fill">Distribuir</button><button id="shuffle">Embaralhar</button><button id="clearSt">Esvaziar</button></div>
+     <button class="primary" id="orgRules">Organizar com regras</button>
+     <p class="note" id="orgRes" role="status" hidden style="margin:0"></p>
      <label class="check"><input type="checkbox" id="showNames" checked> Mostrar nomes sobre os alunos</label>
      <p class="note" id="sampleNote">Nomes de exemplo — abra a lista e cole a sua turma. Para sentar alguém num lugar específico, toque na carteira na sala ou na pré-visualização.</p>
     </div>
@@ -254,6 +274,22 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
   <p class="note">Um nome por linha. Cole direto da planilha ou do sistema da escola; nomes repetidos são ignorados.</p>
   <textarea id="names" rows="12" style="margin:12px 0;min-height:260px" aria-label="Lista de alunos, um nome por linha" placeholder="Um nome por linha"></textarea>
   <div class="mrow"><button class="primary" id="nFill">Salvar e distribuir</button><button id="nSave">Salvar lista</button></div>
+ </div>
+</div>
+<div class="modal" id="rmodal" hidden>
+ <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="mhead"><h3 id="rTitle">Regras de relação</h3><button class="icon" id="rClose" aria-label="Fechar">×</button></div>
+  <p class="note">Diga quem não pode sentar junto, quem precisa sentar sozinho e quem funciona bem junto. Quem não aparece em nenhuma regra pode ficar em qualquer lugar. “Juntos” quer dizer em carteiras vizinhas: lado a lado, na mesma ilha ou de frente na mesma mesa.</p>
+  <div class="rtypes" role="radiogroup" aria-label="Tipo de regra">
+   <button data-rt="apart" class="on" role="radio" aria-checked="true"><b>Não podem sentar juntos</b><span>Aluno A e aluno B</span></button>
+   <button data-rt="alone" role="radio" aria-checked="false"><b>Precisa sentar sozinho</b><span>Só o aluno A</span></button>
+   <button data-rt="together" role="radio" aria-checked="false"><b>Funcionam bem juntos</b><span>Aluno A e aluno B</span></button>
+  </div>
+  <div class="rpick" id="rPick"><label class="f">Aluno A<select id="rA"></select></label><label class="f" id="rBwrap">Aluno B<select id="rB"></select></label><button class="primary" id="rAdd">Adicionar regra</button></div>
+  <h4 class="rh">Regras desta turma <small id="rCount"></small></h4>
+  <ul class="rlist" id="rList"></ul>
+  <p class="rres" id="rRes" role="status"></p>
+  <div class="mrow"><button class="primary" id="rRun">Testar formação</button><button id="rDone">Fechar</button></div>
  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -487,6 +523,37 @@ function addTeacher(g){const wood=mat('#9c6d43'),top=mat('#c89a63',{roughness:.5
  const ap=sph(.045,mat('#d62828',{roughness:.4}));ap.position.set(.36,.815,-.15);g.add(ap);const st=box(.008,.03,.008,mat('#5a3d22'),.36,.87,-.15);g.add(st);
  const mug=cyl(.04,.1,mat('#f2c14e'),14);mug.position.set(.52,.82,.1);g.add(mug);}
 
+// ---------- the teacher: standing beside the desk, turned diagonally toward the class
+function makeTeacherFigure(){const skin=mat('#d6a17b',{roughness:.65}),hair=mat('#3a291d',{roughness:.9}),shirt=mat('#ece8de',{roughness:.8}),
+ vest=mat('#2f5d8a',{roughness:.85}),pants=mat('#4a4438'),shoe=mat('#1c1e22'),bookM=mat('#c33c54'),pages=mat('#f4efe2');
+ const g=new THREE.Group(),hip=new THREE.Group();hip.position.y=.86;g.add(hip);
+ const legs=[];for(const s of[-1,1]){const l=new THREE.Group();l.position.x=s*.095;hip.add(l);const c=cap(.078,.6,pants);c.position.y=-.38;l.add(c);l.add(box(.115,.07,.25,shoe,0,-.825,-.04));legs.push(l);}
+ hip.add(box(.38,.13,.23,pants,0,.02,0));
+ const torso=new THREE.Group();torso.position.y=.06;hip.add(torso);
+ const chest=cap(.19,.3,shirt);chest.scale.set(1,1,.66);chest.position.y=.29;torso.add(chest);
+ const vst=cap(.198,.3,vest);vst.scale.set(1.03,1.02,.7);vst.position.y=.285;torso.add(vst);
+ torso.add(box(.05,.07,.01,mat('#e4572e'),.08,.42,-.125,false));// name badge
+ const neck=cyl(.05,.1,skin,10);neck.position.y=.59;torso.add(neck);
+ const head=new THREE.Group();head.position.y=.72;torso.add(head);head.add(sph(.118,skin));
+ const hm=mesh(geo('thair',()=>new THREE.SphereGeometry(.127,20,12,0,Math.PI*2,0,Math.PI*.5)),hair);hm.rotation.x=.35;hm.position.y=.015;head.add(hm);
+ for(const s of[-1,1]){const e=sph(.015,mat('#1a1a1a',{roughness:.3}));e.position.set(s*.042,.018,-.11);e.castShadow=false;head.add(e);
+  const gl=mesh(geo('glass',()=>new THREE.TorusGeometry(.03,.005,6,16)),mat('#2b2f36',{metalness:.4}),s*.042,.018,-.118,false);head.add(gl);}
+ head.add(box(.03,.006,.006,mat('#2b2f36'),0,.022,-.12,false));
+ const arm=(s)=>{const p=new THREE.Group();p.position.set(s*.24,.49,0);torso.add(p);const u=cap(.055,.24,vest);u.position.y=-.15;p.add(u);
+  const fo=new THREE.Group();fo.position.y=-.31;p.add(fo);const f=cap(.048,.2,vest);f.position.y=-.14;fo.add(f);const h=sph(.046,skin);h.position.y=-.3;fo.add(h);return{p,fo};};
+ const R=arm(1),L=arm(-1);
+ L.p.rotation.set(.3,0,-.1);L.fo.rotation.x=1.35;// left arm holds a book against the body
+ const bk=box(.2,.03,.26,bookM,.02,-.32,-.02);bk.rotation.set(0,0,-.2);L.fo.add(bk);const pg=box(.19,.022,.245,pages,.03,-.3,-.02,false);pg.rotation.z=-.2;L.fo.add(pg);
+ const mk=cyl(.011,.13,mat('#1f4fbf'),8);mk.rotation.x=Math.PI/2;mk.position.set(0,-.33,-.05);R.fo.add(mk);// marker in the right hand
+ g.userData={hip,torso,head,legs,R,L,phase:Math.random()*10,next:3+Math.random()*3,gUntil:0,gest:0};
+ g.position.set(1.02,0,-.12);g.rotation.y=-.6;return g;}
+function animTeacher(F,t,dt){const u=F.userData,ph=t+u.phase;
+ u.hip.rotation.z=Math.sin(ph*.7)*.025;u.hip.position.x=Math.sin(ph*.7)*.012;u.legs[0].rotation.z=-u.hip.rotation.z;u.legs[1].rotation.z=-u.hip.rotation.z;
+ u.torso.scale.y=1+Math.sin(ph*1.6)*.01;u.torso.rotation.y=Math.sin(ph*.33)*.14;
+ u.head.rotation.y=Math.sin(ph*.33+.6)*.55;u.head.rotation.x=Math.sin(ph*.8)*.04-.05;
+ if(t>u.next){u.gUntil=t+2.8;u.next=t+7+Math.random()*6;}
+ u.gest+=((t<u.gUntil?1:0)-u.gest)*Math.min(1,dt*4);const g=u.gest,w=Math.sin(ph*3.2);
+ u.R.p.rotation.set(lerp(.08,1.3,g)+g*w*.1,0,lerp(.08,.28,g));u.R.fo.rotation.x=lerp(.15,.45,g)+g*Math.sin(ph*3.2+1)*.18;}
 // ---------- students
 const SKIN=['#f1c7a5','#e0ac85','#c68863','#a86b45','#7d4b2d','#f5d3b8'];
 const HAIR=['#2b1d14','#4a2f1b','#7a4a24','#c58b3c','#1a1a1a','#8c2f1f','#d8b26a'];
@@ -517,7 +584,7 @@ const seatOff=it=>it.type==='combo'?CHAIR_OFF:0;
 function createItem(type,x,z,r,student=null,id=null){
  const it={id:id||('i'+(nextId++)),type,x,z,r,student:null,cur:{x,z,r,y:0,vy:0},group:new THREE.Group(),char:null,label:null};
  const g=it.group;g.userData.item=it;
- if(type==='combo'){addDesk(g);addChair(g,CHAIR_OFF);}else if(type==='desk')addDesk(g);else if(type==='chair')addChair(g,0);else addTeacher(g);
+ if(type==='combo'){addDesk(g);addChair(g,CHAIR_OFF);}else if(type==='desk')addDesk(g);else if(type==='chair')addChair(g,0);else{addTeacher(g);if(!items.some(i=>i.type==='teacher')){it.fig=makeTeacherFigure();g.add(it.fig);}}
  g.position.set(x,0,z);g.rotation.y=r;scene.add(g);items.push(it);
  if(student)setStudent(it,student,0);return it;}
 function removeItem(it){setStudent(it,null);scene.remove(it.group);items=items.filter(i=>i!==it);if(selected===it)select(null);}
@@ -597,7 +664,7 @@ function applyPreset(p){pushUndo();activePreset=p.id;
 
 // ---------- state / undo / save
 const undoStack=[];
-function serialize(){return{v:3,fixtures:serializeFix(),preset:activePreset,roomName:$('#roomName').value,className:$('#className').value,names:$('#names').value,items:items.map(i=>({id:i.id,type:i.type,x:+i.x.toFixed(3),z:+i.z.toFixed(3),r:+i.r.toFixed(4),student:i.student}))};}
+function serialize(){return{v:4,rules:rules.map(r=>({...r})),fixtures:serializeFix(),preset:activePreset,roomName:$('#roomName').value,className:$('#className').value,names:$('#names').value,items:items.map(i=>({id:i.id,type:i.type,x:+i.x.toFixed(3),z:+i.z.toFixed(3),r:+i.r.toFixed(4),student:i.student}))};}
 const redoStack=[];
 function updateUR(){const u=!undoStack.length,r=!redoStack.length;$('#undo').disabled=u;$('#undoF').disabled=u;$('#redo').disabled=r;$('#redoF').disabled=r;}
 function pushUndo(){undoStack.push(JSON.stringify(serialize()));if(undoStack.length>80)undoStack.shift();redoStack.length=0;updateUR();}
@@ -618,6 +685,7 @@ function applyState(s,instant=false){
  if(typeof s.roomName==='string')$('#roomName').value=s.roomName.slice(0,40);
  updateRoomTag();
  if(typeof s.names==='string')$('#names').value=s.names.slice(0,4000);
+ rules=sanitizeRules(s.rules);if(!rmodal.hidden)renderRules();
  if(selected&&!items.includes(selected))select(null);renderFormations();renderSel();updateCount();}
 $('#undo').onclick=undo;$('#undoF').onclick=undo;$('#redo').onclick=redo;$('#redoF').onclick=redo;
 function undo(){const s=undoStack.pop();if(!s){toast('Nada para desfazer');return;}redoStack.push(JSON.stringify(serialize()));applyState(JSON.parse(s));updateUR();changed();toast('Desfeito');}
@@ -642,7 +710,7 @@ function renderRooms(){const el=$('#roomList');el.textContent='';
  $('#roomDel').disabled=!rooms.list.length;}
 function defaultState(){return{v:3,preset:'pares',roomName:'',className:'',names:'',fixtures:DEFAULT_FIX(),items:[{id:'teacher',type:'teacher',x:3.25,z:-3.375,r:PI,student:null},...SLOTS.pares.slice(0,20).map((q,k)=>({id:'i'+(k+1),type:'combo',x:q.x,z:q.z,r:q.r,student:null}))]};}
 function openRoom(id,flush=true){const r=rooms.list.find(x=>x.id===id);if(!r||id===rooms.current&&flush)return;if(flush&&rooms.list.some(x=>x.id===rooms.current))saveCurrent();
- rooms.current=id;undoStack.length=0;redoStack.length=0;updateUR();select(null);selectFix(null);
+ rooms.current=id;$('#orgRes').hidden=true;undoStack.length=0;redoStack.length=0;updateUR();select(null);selectFix(null);
  const st={roomName:'',className:'',names:'',preset:'',...r.state};if(!Array.isArray(st.fixtures))st.fixtures=DEFAULT_FIX();
  applyState(st);changed();saveCurrent();toast(`Sala: ${roomTitle(st)}`);}
 $('#roomNew').onclick=()=>{saveCurrent();const id=newRid();rooms.list.unshift({id,updated:Date.now(),state:defaultState()});openRoom(id);setTimeout(()=>{if(!narrow.matches)$('#roomName').focus();},50);toast('Sala nova — dê um nome e cole a lista de alunos');};
@@ -662,7 +730,7 @@ $('#names').addEventListener('input',()=>changed());
 // ---------- students UI
 function parseNames(){const seen=new Set();return $('#names').value.split(/[\n;]+/).map(s=>s.trim().slice(0,40)).filter(s=>s&&!seen.has(s)&&seen.add(s));}
 function updateCount(){const S=seats(),n=S.filter(s=>s.student).length;$('#count').textContent=`${S.length} lugares · ${n} ocupados`;$('#pvCount').textContent=`${n} alunos · ${S.length} lugares`;
- const L=parseNames();$('#editNames').textContent=`Lista de alunos · ${L.length} ${L.length===1?'nome':'nomes'}`;
+ const L=parseNames();$('#editNames').textContent=`Lista de alunos · ${L.length} ${L.length===1?'nome':'nomes'}`;$('#editRules').textContent=rules.length?`Regras de relação · ${rules.length} ${rules.length===1?'regra':'regras'}`:'Regras de relação';
  const dl=$('#stList');dl.textContent='';const seated=new Set(S.map(s=>s.student));for(const nm of L){if(seated.has(nm))continue;const o=document.createElement('option');o.value=nm;dl.appendChild(o);}}
 $('#fill').onclick=()=>{const seated=new Set(seats().map(s=>s.student).filter(Boolean));const todo=parseNames().filter(n=>!seated.has(n));if(!todo.length){toast('Todos os nomes da lista já estão sentados');return;}
  pushUndo();let k=0;for(const s of seatOrder()){if(!todo.length)break;if(!s.student){setStudent(s,todo.shift(),k*.05);k++;}}changed();toast(todo.length?`Faltaram lugares para ${todo.length} aluno(s)`:'Alunos distribuídos');};
@@ -676,6 +744,85 @@ $('#editNames').onclick=()=>{nmodal.hidden=false;setTimeout(()=>$('#names').focu
 const closeNames=()=>{nmodal.hidden=true;changed();};
 $('#nClose').onclick=closeNames;$('#nSave').onclick=closeNames;$('#nFill').onclick=()=>{closeNames();$('#fill').click();};
 nmodal.addEventListener('click',e=>{if(e.target===nmodal)closeNames();});
+
+// ---------- relationship rules: who can't sit together, who sits alone, who works well together
+let rules=[],ruleType='apart';
+const RULE_T={apart:{two:true,ico:'≠',txt:(a,b)=>`${a} e ${b} não podem sentar juntos`},alone:{two:false,ico:'1',txt:a=>`${a} precisa sentar sozinho(a)`},together:{two:true,ico:'+',txt:(a,b)=>`${a} e ${b} funcionam bem juntos`}};
+const NEAR=1.0;// seats closer than this (desk centres, metres) count as "together"
+const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<NEAR;
+function sanitizeRules(list){const out=[],seen=new Set();
+ for(const r of Array.isArray(list)?list:[]){if(!r||!RULE_T[r.type]||typeof r.a!=='string')continue;const two=RULE_T[r.type].two,a=r.a.trim().slice(0,40),b=two&&typeof r.b==='string'?r.b.trim().slice(0,40):'';
+  if(!a||two&&(!b||a===b))continue;const k=r.type+'|'+(two?[a,b].sort().join('|'):a);if(seen.has(k))continue;seen.add(k);out.push(two?{type:r.type,a,b}:{type:r.type,a});}
+ return out.slice(0,200);}
+function ruleStatus(r){const S=seats(),sa=S.find(s=>s.student===r.a);if(!sa)return null;
+ if(r.type==='alone')return!S.some(s=>s!==sa&&s.student&&near(s,sa));
+ const sb=S.find(s=>s.student===r.b);if(!sb)return null;return r.type==='apart'?!near(sa,sb):near(sa,sb);}
+const rmodal=$('#rmodal');
+const allNames=()=>[...new Set([...parseNames(),...seats().map(s=>s.student).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+function fillSelect(sel,names,keep){sel.textContent='';const o0=document.createElement('option');o0.value='';o0.textContent=names.length?'Escolha…':'Lista de alunos vazia';sel.appendChild(o0);
+ for(const n of names){const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);}if(names.includes(keep))sel.value=keep;}
+function setRuleType(t){ruleType=t;document.querySelectorAll('[data-rt]').forEach(b=>{const on=b.dataset.rt===t;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));});$('#rPick').classList.toggle('one',!RULE_T[t].two);}
+document.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>setRuleType(b.dataset.rt));
+function renderRules(){const names=allNames();fillSelect($('#rA'),names,$('#rA').value);fillSelect($('#rB'),names,$('#rB').value);
+ const ul=$('#rList');ul.textContent='';let ok=0,known=0;
+ if(!rules.length){const li=document.createElement('li');li.className='empty';li.textContent='Nenhuma regra ainda. Sem regras, todos podem sentar em qualquer lugar.';ul.appendChild(li);}
+ rules.forEach((r,i)=>{const li=document.createElement('li'),ic=document.createElement('span'),t=document.createElement('span'),st=document.createElement('span'),del=document.createElement('button');
+  ic.className='rico '+r.type;ic.textContent=RULE_T[r.type].ico;ic.setAttribute('aria-hidden','true');t.className='rt';t.textContent=RULE_T[r.type].txt(r.a,r.b);
+  const v=ruleStatus(r);st.className='rst'+(v===true?' ok':v===false?' bad':'');st.textContent=v===true?'✓ atendida':v===false?'✗ não atendida':'fora da sala';if(v!==null){known++;if(v)ok++;}
+  del.className='icon';del.textContent='×';del.setAttribute('aria-label','Remover regra: '+t.textContent);del.onclick=()=>{pushUndo();rules.splice(i,1);changed();renderRules();};
+  li.append(ic,t,st,del);ul.appendChild(li);});
+ $('#rCount').textContent=rules.length?`${ok} de ${rules.length} atendidas agora`:'';}
+function openRules(){renderRules();$('#rRes').textContent='';rmodal.hidden=false;setTimeout(()=>$('#rA').focus(),50);}
+function closeRules(){rmodal.hidden=true;}
+$('#editRules').onclick=openRules;$('#rClose').onclick=closeRules;$('#rDone').onclick=closeRules;rmodal.addEventListener('click',e=>{if(e.target===rmodal)closeRules();});
+$('#rAdd').onclick=()=>{const a=$('#rA').value,b=$('#rB').value,two=RULE_T[ruleType].two,res=$('#rRes');
+ if(!a||two&&!b){res.textContent=two?'Escolha os dois alunos.':'Escolha o aluno.';return;}if(two&&a===b){res.textContent='Escolha dois alunos diferentes.';return;}
+ const nr=sanitizeRules([...rules,two?{type:ruleType,a,b}:{type:ruleType,a}]);if(nr.length===rules.length){res.textContent='Essa regra já existe.';return;}
+ const clash=two&&rules.find(r=>r.type!==ruleType&&r.type!=='alone'&&[r.a,r.b].sort().join('|')===[a,b].sort().join('|'));
+ pushUndo();if(clash)rules=rules.filter(r=>r!==clash);rules=sanitizeRules([...rules,two?{type:ruleType,a,b}:{type:ruleType,a}]);
+ res.textContent=clash?'Regra adicionada — a regra contrária para esses dois alunos foi removida.':'Regra adicionada.';$('#rB').value='';if(!two)$('#rA').value='';changed();renderRules();};
+// search for the seating that breaks the fewest rules (simulated annealing over seat swaps)
+function planSeating(){const S=seatOrder(),n=S.length,names=allNames();
+ if(!n)return{err:'Esta formação não tem lugares. Escolha uma formação ou adicione carteiras.'};if(!names.length)return{err:'Abra a lista de alunos e cole os nomes da turma primeiro.'};
+ const m=Math.max(n,names.length),idx=new Map(names.map((v,k)=>[v,k])),adj=S.map(a=>S.map(b=>a!==b&&near(a,b)));
+ const R=rules.filter(r=>idx.has(r.a)&&(!RULE_T[r.type].two||idx.has(r.b))).map(r=>({t:r.type,a:idx.get(r.a),b:RULE_T[r.type].two?idx.get(r.b):-1}));
+ const ruled=new Set(R.flatMap(r=>[r.a,r.b]).filter(v=>v>=0)),pos=new Int32Array(names.length);
+ const cost=arr=>{for(let i=0;i<m;i++)if(arr[i]>=0)pos[arr[i]]=i;let c=0;
+  for(const r of R){const pa=pos[r.a];if(r.t==='alone'){if(pa<n)for(let j=0;j<n;j++)if(adj[pa][j]&&arr[j]>=0)c+=100;continue;}
+   const pb=pos[r.b],nb=pa<n&&pb<n&&adj[pa][pb];if(r.t==='apart'?nb:!nb)c+=r.t==='apart'?100:30;}
+  for(let i=0;i<n;i++)if(arr[i]>=0)c+=i*.002;for(let i=n;i<m;i++)if(arr[i]>=0&&ruled.has(arr[i]))c+=8;return c;};
+ let best=null,bc=Infinity;const iters=8000+m*500;
+ for(let run=0;run<6;run++){const arr=new Int32Array(m).fill(-1),slots=[...Array(m).keys()];for(let i=m-1;i>0;i--){const j=Math.random()*(i+1)|0;[slots[i],slots[j]]=[slots[j],slots[i]];}
+  names.forEach((_,k)=>{arr[slots[k]]=k;});let c=cost(arr),T=60;const decay=Math.pow(.02/60,1/iters);
+  for(let it=0;it<iters;it++){const i=Math.random()*m|0,j=Math.random()*m|0;T*=decay;if(i===j||arr[i]===arr[j])continue;
+   let t=arr[i];arr[i]=arr[j];arr[j]=t;const c2=cost(arr);if(c2<=c||Math.random()<Math.exp((c-c2)/T))c=c2;else{t=arr[i];arr[i]=arr[j];arr[j]=t;}}
+  if(c<bc){bc=c;best=arr.slice();}if(bc<2)break;}
+ const plan=S.map((_,i)=>best[i]>=0?names[best[i]]:null);
+ return{S,names,plan};}
+function applyPlan(S,plan){pushUndo();S.forEach((s,i)=>{if(s.student!==plan[i])setStudent(s,null);});let k=0;S.forEach((s,i)=>{if(plan[i]&&s.student!==plan[i]){setStudent(s,plan[i],k*.03);k++;}});
+ changed();}
+// status of a rule for a planned seating (plan[i] = student in seat S[i])
+function statusOn(S,plan,r){const ia=plan.indexOf(r.a);if(ia<0)return null;if(r.type==='alone')return!S.some((s,j)=>j!==ia&&plan[j]&&near(s,S[ia]));
+ const ib=plan.indexOf(r.b);if(ib<0)return null;const nb=near(S[ia],S[ib]);return r.type==='apart'?!nb:nb;}
+function reportInto(el,P,test){el.textContent='';if(P.err){el.textContent=P.err;return null;}
+ const st=rules.map(r=>statusOn(P.S,P.plan,r)),known=st.filter(v=>v!==null).length,ok=st.filter(v=>v===true).length,bad=rules.filter((_,i)=>st[i]===false),benched=P.names.filter(v=>!P.plan.includes(v));
+ const fname=PRESETS.find(q=>q.id===activePreset)?.name,where=fname?`na formação “${fname}”`:'neste arranjo';
+ const b=document.createElement('b');
+ if(!rules.length)b.textContent=test?'Ainda não há regras para testar.':'Alunos distribuídos.';
+ else if(!bad.length)b.textContent=test?`Sim: ${where}, dá para atender ${known===1?'a regra':`as ${known} regras`}.`:`Pronto: ${known===1?'a regra foi atendida':`as ${known} regras foram atendidas`}.`;
+ else b.textContent=test?`${where[0].toUpperCase()+where.slice(1)}, o melhor possível é atender ${ok} de ${known} regras.`:`${ok} de ${known} regras atendidas.`;
+ el.appendChild(b);
+ if(!rules.length&&!test)el.append(' Sem regras, a distribuição é livre.');
+ if(bad.length){el.append((test?' Ficaria de fora: ':' Não deu para atender: ')+bad.map(x=>RULE_T[x.type].txt(x.a,x.b)).join('; ')+'.');
+  if(bad.some(x=>x.type==='alone'))el.append(' Para alguém sentar sozinho, a formação precisa de uma carteira sem vizinho ocupado — Fileiras individuais ou Avaliação espaçada resolvem, ou deixe lugares vagos.');
+  if(bad.some(x=>x.type==='together'))el.append(' Para dois alunos ficarem juntos, a formação precisa de carteiras vizinhas — pares, ilhas, U ou círculo.');}
+ if(benched.length)el.append(` ${benched.length} aluno(s) ${test?'ficariam':'ficaram'} sem lugar: ${benched.join(', ')}.`);
+ if(test&&rules.length)el.append(' Nada foi mudado na sala — para aplicar, use “Organizar com regras” no menu.');
+ return{bad};}
+const busy=(btn,el,msg,fn)=>{el.hidden=false;el.textContent=msg;btn.disabled=true;setTimeout(()=>{btn.disabled=false;fn();},30);};
+$('#rRun').onclick=()=>busy($('#rRun'),$('#rRes'),'Testando…',()=>{reportInto($('#rRes'),planSeating(),true);});
+$('#orgRules').onclick=()=>busy($('#orgRules'),$('#orgRes'),'Organizando…',()=>{const P=planSeating(),el=$('#orgRes');if(!P.err)applyPlan(P.S,P.plan);const r=reportInto(el,P,false);
+ if(r){el.append(' Ctrl+Z desfaz; toque de novo para outra arrumação.');toast(r.bad.length?'Organizado — veja as regras não atendidas':'Alunos organizados com as regras');}});
 
 // ---------- add buttons
 function addItem(type){pushUndo();const p=PRESETS.find(q=>q.id===activePreset);let it=null;
@@ -813,7 +960,7 @@ addEventListener('keydown',e=>{const tag=e.target.tagName;if(e.key==='Escape'&&!
   if(k==='y'){e.preventDefault();redo();return;}
   if(k==='c'){const src=selFix||selected;if(src){clip=src;toast('Copiado — Ctrl+V cola uma cópia');}return;}
   if(k==='v'||k==='d'){e.preventDefault();duplicate();return;}}
- if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(!nmodal.hidden)closeNames();else if(selFix)selectFix(null);else select(null);}
+ if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(!rmodal.hidden)closeRules();else if(!nmodal.hidden)closeNames();else if(selFix)selectFix(null);else select(null);}
  if(selFix&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();$('#del').click();return;}
  if(!selected)return;
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('#del').click();}
@@ -956,6 +1103,7 @@ function frame(now){const dt=Math.min(clock3.getDelta(),.05),t=clock3.elapsedTim
   c.r+=angDiff(it.r,c.r)*k;
   if(c.y>0||c.vy){c.vy-=9.8*dt;c.y+=c.vy*dt;if(c.y<=0){c.y=0;c.vy=Math.abs(c.vy)>.6?-c.vy*.32:0;}}
   it.group.position.set(c.x,c.y+(it===dragItem?.06:0),c.z);it.group.rotation.y=c.r;}
+ if(!reduced)for(const it of items)if(it.fig)animTeacher(it.fig,t,dt);
  for(const it of items)for(const ch of[...it.group.children]){const u=ch.userData;if(!u||u.pop===undefined)continue;
   if(u.leaving){u.pop-=dt*4;if(u.pop<=0){it.group.remove(ch);continue;}ch.scale.setScalar(Math.max(.001,u.pop));continue;}
   if(u.delay>0){u.delay-=dt;continue;}
